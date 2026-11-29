@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, CheckCircle2, AlertTriangle, ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { BrandLogo } from '../../components/BrandLogo';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { FamilyMember, Household, User } from '../../types';
@@ -89,11 +90,8 @@ export const VerifyExtractionPage: React.FC = () => {
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-2 text-navy-900 font-bold text-lg">
-            <Shield className="w-6 h-6 text-teal-deep" />
-            <span>Verify Extracted Information</span>
-          </div>
-          <span className="text-xs font-semibold px-3 py-1 rounded-full bg-navy-900 text-white">
+          <BrandLogo subtitle="Verify Extraction" size="sm" />
+          <span className="text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
             Step 3 of 4: Human Verification
           </span>
         </div>

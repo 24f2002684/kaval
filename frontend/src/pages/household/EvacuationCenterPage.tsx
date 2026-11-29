@@ -144,27 +144,27 @@ export const EvacuationCenterPage: React.FC = () => {
 
       {/* Recommended Shelter Card */}
       {recommendedShelter && (
-        <div className="bg-navy-900 text-white rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-teal-50/60 border-2 border-teal-200 rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-teal-bright">
+            <div className="text-xs font-bold uppercase tracking-wider text-teal-800">
               Best-Suited Shelter for Your Family
             </div>
-            <h3 className="text-lg font-bold mt-1">{recommendedShelter.name}</h3>
-            <p className="text-xs text-slate-300 mt-1">{recommendedShelter.address}</p>
-            <div className="text-xs text-teal-bright mt-2">
+            <h3 className="text-lg font-bold text-navy-900 mt-1">{recommendedShelter.name}</h3>
+            <p className="text-xs text-slate-600 mt-1">{recommendedShelter.address}</p>
+            <div className="text-xs font-semibold text-teal-800 mt-2">
               Suitability Score: {recommendedShelter.suitabilityScore}/100 • {recommendedShelter.distanceKm} km away
             </div>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
             <Link
               to="/household/shelters"
-              className="px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold border border-navy-700"
+              className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-navy-900 text-xs font-semibold border border-slate-300"
             >
               Compare All Shelters
             </Link>
             <Link
               to="/household/directions"
-              className="px-5 py-2.5 rounded-xl bg-teal-deep hover:bg-teal-bright hover:text-navy-900 text-white text-xs font-bold flex items-center gap-1.5"
+              className="px-5 py-2.5 rounded-xl bg-teal-deep hover:bg-navy-900 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
             >
               <span>Step-by-Step Directions</span>
               <ArrowRight className="w-4 h-4" />

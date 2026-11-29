@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Shield, Upload, FileText, ArrowRight, ArrowLeft, Loader2 } from 'lucide-react';
+import { Upload, FileText, ArrowRight, ArrowLeft, Loader2 } from 'lucide-react';
+import { BrandLogo } from '../../components/BrandLogo';
 import { api } from '../../services/api';
 
 export const DocumentUploadPage: React.FC = () => {
@@ -78,12 +79,11 @@ export const DocumentUploadPage: React.FC = () => {
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center justify-between mb-6">
-          <Link to="/register" className="flex items-center gap-2 text-navy-900 font-bold text-lg">
-            <Shield className="w-6 h-6 text-teal-deep" />
-            <span>KAVAL Document OCR</span>
+          <Link to="/register">
+            <BrandLogo subtitle="Document OCR" size="sm" />
           </Link>
-          <span className="text-xs font-semibold px-3 py-1 rounded-full bg-navy-900 text-white">
-            Step 2 of 4: Ration / Family Card Upload
+          <span className="text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+            Step 2 of 4: Family Card Upload
           </span>
         </div>
 

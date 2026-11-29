@@ -74,15 +74,15 @@ export const SmsAssistantPage: React.FC = () => {
 
       {/* Phone SMS Simulator */}
       <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-[580px] overflow-hidden">
-        <div className="bg-navy-900 text-white px-5 py-4 flex items-center justify-between">
+        <div className="bg-slate-100 border-b border-slate-200 text-navy-900 px-5 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <Smartphone className="w-5 h-5 text-teal-bright" />
+            <Smartphone className="w-5 h-5 text-teal-deep" />
             <div>
               <div className="text-sm font-bold">KAVAL SMS Gateway (56070)</div>
-              <div className="text-[11px] text-slate-300">Plain-text cellular messaging simulation</div>
+              <div className="text-[11px] text-slate-500">Plain-text cellular messaging simulation</div>
             </div>
           </div>
-          <span className="text-[11px] px-2.5 py-1 rounded-full bg-navy-800 text-teal-bright font-semibold">
+          <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
             SMS Active
           </span>
         </div>
@@ -93,8 +93,8 @@ export const SmsAssistantPage: React.FC = () => {
               <div
                 className={`max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                   m.sender === 'user'
-                    ? 'bg-navy-900 text-white rounded-br-sm'
-                    : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm shadow-sm'
+                    ? 'bg-teal-deep text-white rounded-br-sm shadow-xs'
+                    : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm shadow-xs'
                 }`}
               >
                 <div className="text-[10px] uppercase tracking-wider opacity-60 mb-1">

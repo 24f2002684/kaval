@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Shield, Plus, Trash2, MapPin, ArrowRight, Search } from 'lucide-react';
+import { Plus, Trash2, MapPin, ArrowRight, Search } from 'lucide-react';
+import { BrandLogo } from '../../components/BrandLogo';
 import { api } from '../../services/api';
 import { LeafletMap } from '../../components/LeafletMap';
 import { FamilyMember } from '../../types';
@@ -81,12 +82,11 @@ export const RegisterHouseholdPage: React.FC = () => {
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center justify-between mb-6">
-          <Link to="/" className="flex items-center gap-2 text-navy-900 font-bold text-lg">
-            <Shield className="w-6 h-6 text-teal-deep" />
-            <span>KAVAL Registration</span>
+          <Link to="/">
+            <BrandLogo subtitle="Registration" size="sm" />
           </Link>
-          <span className="text-xs font-semibold px-3 py-1 rounded-full bg-navy-900 text-white">
-            Step 1 of 4: Household &amp; Family Details
+          <span className="text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+            Step 1 of 4: Household Details
           </span>
         </div>
 

@@ -105,31 +105,31 @@ export const AlertCenterPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-navy-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="p-4 rounded-xl bg-teal-50/60 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-teal-bright">
+                <div className="text-xs font-bold uppercase tracking-wider text-teal-800">
                   What You Should Do {alert.evacuationRecommended ? '• Evacuation Recommended' : ''}
                 </div>
-                <p className="text-sm mt-1">{alert.recommendedAction}</p>
+                <p className="text-sm text-navy-900 mt-1">{alert.recommendedAction}</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 {alert.status === 'active' ? (
                   <button
                     onClick={() => handleAck(alert._id)}
-                    className="px-4 py-2 rounded-lg bg-teal-deep hover:bg-teal-bright hover:text-navy-900 text-white text-xs font-semibold flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-lg bg-teal-deep hover:bg-navy-900 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Acknowledge</span>
                   </button>
                 ) : (
-                  <span className="px-3 py-1.5 rounded-lg bg-navy-800 text-xs text-slate-300 font-medium capitalize">
+                  <span className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-600 font-medium capitalize">
                     {alert.status}
                   </span>
                 )}
                 {alert.evacuationRecommended && (
                   <Link
                     to="/household/evacuation"
-                    className="px-4 py-2 rounded-lg bg-white text-navy-900 text-xs font-bold flex items-center gap-1"
+                    className="px-4 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-navy-900 text-xs font-bold flex items-center gap-1"
                   >
                     <span>Evacuation Plan</span>
                     <ArrowRight className="w-3.5 h-3.5" />

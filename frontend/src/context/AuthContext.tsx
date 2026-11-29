@@ -1,122 +1,98 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { UserRole, AuthResponse } from '../types';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { api } from '../services/api';
+import { Household, User, UserRole } from '../types';
 
-interface AuthContextType {
-  user: AuthResponse | null;
-  role: UserRole;
-  isAuthenticated: boolean;
-  login: (email: string, pass: string) => Promise<void>;
-  demoSwitch: (role: UserRole) => Promise<void>;
+interface AuthContextValue {
+  user: User | null;
+  household: Household | null;
+  token: string | null;
+  loading: boolean;
+  login: (identifier: string, password: string) => Promise<User>;
+  demoLogin: (role: UserRole) => Promise<User>;
+  setSession: (token: string, user: User, household?: Household | null) => void;
+  refreshProfile: () => Promise<void>;
   logout: () => void;
-  selectedCity: string;
-  setSelectedCity: (city: string) => void;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AuthResponse | null>(() => {
-    const cached = localStorage.getItem('kaval_user');
-    if (cached) {
-      try {
-        return JSON.parse(cached);
-      } catch {
-        return null;
-      }
+  const [user, setUser] = useState<User | null>(null);
+  const [household, setHousehold] = useState<Household | null>(null);
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem('kaval_token'));
+  const [loading, setLoading] = useState<boolean>(true);
+
+  const refreshProfile = async () => {
+    const t = localStorage.getItem('kaval_token');
+    if (!t) {
+      setLoading(false);
+      return;
     }
-    // Default fallback demo user for judges so app is immediately loaded
-    return {
-      access_token: 'demo-token',
-      token_type: 'bearer',
-      role: 'officer',
-      full_name: 'K. Anbarasan (Disaster Management Officer - Zone 13)',
-      email: 'officer@kaval.gov.in',
-      household_id: 'HH-CHE-001'
-    };
-  });
-
-  const [selectedCity, setSelectedCity] = useState<string>('Chennai');
-
-  const role = user?.role || 'officer';
-  const isAuthenticated = !!user;
-
-  const login = async (email: string, pass: string) => {
-    const authData = await api.login(email, pass);
-    setUser(authData);
+    try {
+      const data = await api.get<{ user: User & { _id?: string }; household: Household | null }>('/auth/me');
+      setUser({
+        id: data.user.id || data.user._id || '',
+        name: data.user.name,
+        email: data.user.email,
+        mobile: data.user.mobile,
+        role: data.user.role,
+        householdId: data.user.householdId,
+      });
+      setHousehold(data.household || null);
+    } catch {
+      localStorage.removeItem('kaval_token');
+      setToken(null);
+      setUser(null);
+      setHousehold(null);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const demoSwitch = async (targetRole: UserRole) => {
-    try {
-      const authData = await api.demoSwitch(targetRole);
-      setUser(authData);
-    } catch {
-      // Fallback in case backend is offline
-      const mockUsers: Record<UserRole, AuthResponse> = {
-        admin: {
-          access_token: 'mock-admin',
-          token_type: 'bearer',
-          role: 'admin',
-          full_name: 'Dr. S. Radhakrishnan (State Relief Commissioner)',
-          email: 'admin@kaval.gov.in'
-        },
-        officer: {
-          access_token: 'mock-officer',
-          token_type: 'bearer',
-          role: 'officer',
-          full_name: 'K. Anbarasan (Disaster Management Officer - Zone 13)',
-          email: 'officer@kaval.gov.in'
-        },
-        responder: {
-          access_token: 'mock-responder',
-          token_type: 'bearer',
-          role: 'responder',
-          full_name: 'T. Vetrivel (SDRF First Responder Team Leader)',
-          email: 'responder@kaval.gov.in'
-        },
-        citizen: {
-          access_token: 'mock-citizen',
-          token_type: 'bearer',
-          role: 'citizen',
-          full_name: 'K. Ramanathan (Household Resident)',
-          email: 'citizen@kaval.gov.in',
-          household_id: 'HH-CHE-001'
-        }
-      };
-      const fallback = mockUsers[targetRole];
-      setUser(fallback);
-      localStorage.setItem('kaval_user', JSON.stringify(fallback));
+  useEffect(() => {
+    refreshProfile();
+  }, []);
+
+  const setSession = (newToken: string, newUser: User, newHousehold: Household | null = null) => {
+    localStorage.setItem('kaval_token', newToken);
+    setToken(newToken);
+    setUser(newUser);
+    if (newHousehold !== undefined) {
+      setHousehold(newHousehold);
     }
+  };
+
+  const login = async (identifier: string, password: string) => {
+    const data = await api.post<{ token: string; user: User }>('/auth/login', { identifier, password });
+    setSession(data.token, data.user);
+    await refreshProfile();
+    return data.user;
+  };
+
+  const demoLogin = async (role: UserRole) => {
+    const data = await api.post<{ token: string; user: User; household: Household | null }>('/auth/demo', { role });
+    setSession(data.token, data.user, data.household);
+    return data.user;
   };
 
   const logout = () => {
-    setUser(null);
     localStorage.removeItem('kaval_token');
-    localStorage.removeItem('kaval_user');
+    setToken(null);
+    setUser(null);
+    setHousehold(null);
   };
 
   return (
     <AuthContext.Provider
-      value={{
-        user,
-        role,
-        isAuthenticated,
-        login,
-        demoSwitch,
-        logout,
-        selectedCity,
-        setSelectedCity
-      }}
+      value={{ user, household, token, loading, login, demoLogin, setSession, refreshProfile, logout }}
     >
       {children}
     </AuthContext.Provider>
   );
 };
 
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-};
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
+  return ctx;
+}

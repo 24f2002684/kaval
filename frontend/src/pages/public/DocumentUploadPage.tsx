@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Upload, FileText, ArrowRight, ArrowLeft, Loader2 } from 'lucide-react';
+import { Upload, FileText, ArrowRight, ArrowLeft, Loader2, Sparkles, Cpu } from 'lucide-react';
 import { BrandLogo } from '../../components/BrandLogo';
 import { api } from '../../services/api';
 
@@ -57,15 +57,14 @@ export const DocumentUploadPage: React.FC = () => {
       }>('/households/ocr-extract', formData);
 
       setProgress(100);
-      sessionStorage.setItem(
-        'kaval_ocr_result',
-        JSON.stringify({
-          fileName: file ? file.name : 'sample_ration_card.jpg',
-          fileType: file ? file.type : 'image/jpeg',
-          previewUrl,
-          extracted: res.extracted,
-        })
-      );
+      const ocrPayload = JSON.stringify({
+        fileName: file ? file.name : 'sample_ration_card.jpg',
+        fileType: file ? file.type : 'image/jpeg',
+        previewUrl,
+        extracted: res.extracted,
+      });
+      sessionStorage.setItem('octus_ocr_result', ocrPayload);
+      sessionStorage.setItem('kaval_ocr_result', ocrPayload);
       navigate('/register/verify');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Extraction failed');
@@ -76,32 +75,33 @@ export const DocumentUploadPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-3xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
-          <Link to="/register">
+    <div className="min-h-screen bg-[#040914] bg-telemetry-grid bg-radial-telemetry py-10 px-4 sm:px-6 lg:px-8 selection:bg-[#0070FF] selection:text-white">
+      <div className="max-w-3xl mx-auto space-y-6">
+        <div className="flex items-center justify-between">
+          <Link to="/register" className="transition-transform hover:scale-105 duration-200">
             <BrandLogo subtitle="Document OCR" size="sm" />
           </Link>
-          <span className="text-xs font-semibold px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
-            Step 2 of 4: Family Card Upload
+          <span className="font-mono text-xs font-bold px-3 py-1 rounded-full bg-[#0070FF]/15 text-[#38BDF8] border border-sky-400/30">
+            Step 2 of 4: Family Card Ingestion
           </span>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+        <div className="telemetry-card rounded-2xl p-6 sm:p-8 shadow-glass-md space-y-6 animate-page-switch">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
           <div>
-            <h1 className="text-xl font-bold text-navy-900">Upload Ration Card or Family Card</h1>
-            <p className="text-sm text-slate-600 mt-1">
-              Upload an image (JPG, PNG) or PDF of your family card. Our extraction engine will identify household members for you to review and edit on the next step.
+            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Upload Ration Card or Family Smart Card</h1>
+            <p className="text-xs sm:text-sm font-mono text-slate-300 mt-1">
+              Neural OCR extracts member names, ages, and relationships automatically for verification in the next step.
             </p>
           </div>
 
           {error && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+            <div className="p-3.5 rounded-xl bg-red-500/15 border border-red-500/35 text-xs font-mono text-red-300">
               {error}
             </div>
           )}
 
-          {/* Drag and drop zone */}
+          {/* Drag and drop zone with Specular Glow */}
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -113,17 +113,21 @@ export const DocumentUploadPage: React.FC = () => {
               setDragActive(false);
               if (e.dataTransfer.files?.[0]) handleFile(e.dataTransfer.files[0]);
             }}
-            className={`border-2 border-dashed rounded-2xl p-8 text-center transition-colors ${
-              dragActive ? 'border-teal-deep bg-teal-light/30' : 'border-slate-300 bg-slate-50'
+            className={`border-2 border-dashed rounded-2xl p-8 sm:p-10 text-center transition-all ${
+              dragActive
+                ? 'border-[#00E5D4] bg-[#00E5D4]/10 shadow-[0_0_24px_rgba(0,229,212,0.2)]'
+                : 'border-sky-400/25 bg-[#060E1C]/80 hover:border-sky-400/50'
             }`}
           >
-            <Upload className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-            <div className="text-sm font-semibold text-navy-900">
-              Drag and drop your ration/family card here
+            <div className="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 mx-auto mb-3.5 shadow-glass-sm">
+              <Upload className="w-6 h-6 text-[#00E5D4]" />
             </div>
-            <div className="text-xs text-slate-500 mt-1">Supports JPG, PNG, or PDF up to 8 MB</div>
-            <label className="mt-4 inline-block px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold cursor-pointer">
-              Select File from Device
+            <div className="text-sm font-bold text-white">
+              Drag and drop your Ration / Family Smart Card here
+            </div>
+            <div className="text-xs font-mono text-slate-400 mt-1">Accepts JPG, PNG, or PDF up to 8 MB</div>
+            <label className="btn-telemetry mt-4 inline-block px-5 py-2.5 rounded-xl bg-[#0070FF] hover:bg-[#0EA5E9] text-white text-xs font-mono font-bold cursor-pointer shadow-[0_0_14px_rgba(0,112,255,0.4)]">
+              Browse Device Storage
               <input
                 type="file"
                 accept="image/*,.pdf"
@@ -137,35 +141,35 @@ export const DocumentUploadPage: React.FC = () => {
 
           {/* Preview */}
           {file && (
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+            <div className="p-4 rounded-xl border border-sky-400/20 bg-[#060E1C] space-y-3 font-mono">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm font-semibold text-navy-900">
-                  <FileText className="w-4 h-4 text-teal-deep" />
+                <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                  <FileText className="w-4 h-4 text-[#00E5D4]" />
                   <span>{file.name}</span>
                 </div>
-                <span className="text-xs text-slate-500">{(file.size / 1024).toFixed(1)} KB</span>
+                <span className="text-xs text-slate-400">{(file.size / 1024).toFixed(1)} KB</span>
               </div>
               {previewUrl ? (
-                <img src={previewUrl} alt="Uploaded card preview" className="max-h-56 rounded-lg border border-slate-200 mx-auto" />
+                <img src={previewUrl} alt="Uploaded card preview" className="max-h-56 rounded-xl border border-sky-400/20 mx-auto" />
               ) : (
-                <div className="p-4 rounded-lg bg-white border border-slate-200 text-xs text-slate-600 text-center">
-                  PDF Document Ready for Extraction ({file.name})
+                <div className="p-4 rounded-xl bg-[#091526] border border-sky-400/15 text-xs text-slate-300 text-center">
+                  PDF Staged for Neural Ingestion ({file.name})
                 </div>
               )}
             </div>
           )}
 
           {extracting && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-medium text-navy-900">
-                <span className="flex items-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-teal-deep" />
-                  Running OCR extraction...
+            <div className="space-y-2.5 font-mono">
+              <div className="flex items-center justify-between text-xs font-bold text-white">
+                <span className="flex items-center gap-2 text-[#00E5D4]">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#00E5D4]" />
+                  Executing OCR Token Extraction...
                 </span>
                 <span>{progress}%</span>
               </div>
-              <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-                <div className="h-full bg-teal-deep transition-all duration-300" style={{ width: `${progress}%` }} />
+              <div className="w-full h-2.5 bg-[#060E1C] rounded-full overflow-hidden border border-sky-400/20 p-0.5">
+                <div className="h-full rounded-full bg-gradient-to-r from-[#0070FF] to-[#00E5D4] transition-all duration-300 shadow-[0_0_12px_rgba(0,229,212,0.6)]" style={{ width: `${progress}%` }} />
               </div>
             </div>
           )}
@@ -174,7 +178,7 @@ export const DocumentUploadPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/register')}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold flex items-center gap-1.5 hover:bg-slate-50"
+              className="btn-telemetry px-4 py-2.5 rounded-xl border border-sky-400/20 text-slate-300 text-xs font-mono font-semibold flex items-center gap-1.5 hover:bg-[#060E1C] cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Back</span>
@@ -185,17 +189,17 @@ export const DocumentUploadPage: React.FC = () => {
                 type="button"
                 disabled={extracting}
                 onClick={() => runExtraction(true)}
-                className="px-4 py-2.5 rounded-xl border border-teal-deep text-teal-deep hover:bg-teal-light/40 text-sm font-semibold"
+                className="btn-telemetry px-4 py-2.5 rounded-xl border border-sky-400/30 text-[#38BDF8] hover:bg-[#091526] text-xs font-mono font-bold cursor-pointer"
               >
-                Use Sample Ration Card
+                Use Sample Demo Card
               </button>
               <button
                 type="button"
                 disabled={!file || extracting}
                 onClick={() => runExtraction(false)}
-                className="px-6 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold flex items-center gap-2 disabled:opacity-50"
+                className="btn-telemetry px-6 py-2.5 rounded-xl bg-[#0070FF] hover:bg-[#0EA5E9] text-white text-xs font-mono font-bold flex items-center gap-2 disabled:opacity-50 shadow-[0_0_16px_rgba(0,112,255,0.4)] cursor-pointer"
               >
-                <span>Extract &amp; Verify Details</span>
+                <span>Extract &amp; Verify</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

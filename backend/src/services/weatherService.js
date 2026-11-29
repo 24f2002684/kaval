@@ -57,7 +57,7 @@ async function geocodeAddress(query) {
   try {
     const res = await axios.get(`${baseUrl}/search`, {
       params: { q: query, format: 'json', limit: 3 },
-      headers: { 'User-Agent': 'KAVAL-Disaster-Resilience-App/1.0' },
+      headers: { 'User-Agent': 'OCTUS-Disaster-Resilience-App/1.0' },
       timeout: 6000,
     });
     const hits = (res.data || []).map((item) => ({

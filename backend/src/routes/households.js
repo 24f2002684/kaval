@@ -114,7 +114,7 @@ router.post('/register-profile', async (req, res) => {
 
     if (!user) {
       const bcrypt = require('bcryptjs');
-      const passwordHash = await bcrypt.hash(password || 'kaval2026', 10);
+      const passwordHash = await bcrypt.hash(password || 'octus2026', 10);
       user = await User.create({
         name: headName,
         email: email ? email.toLowerCase().trim() : undefined,

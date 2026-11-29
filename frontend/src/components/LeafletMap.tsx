@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
+import { Crosshair, Layers, Radio } from 'lucide-react';
 
 export interface MapMarker {
   id: string;
@@ -38,12 +39,12 @@ interface LeafletMapProps {
 }
 
 const COLOR_HEX: Record<string, string> = {
-  navy: '#0B1D2B',
-  green: '#059669',
-  yellow: '#D97706',
-  orange: '#EA580C',
-  red: '#DC2626',
-  teal: '#0D9488',
+  navy: '#0EA5E9',
+  green: '#10B981',
+  yellow: '#F59E0B',
+  orange: '#F97316',
+  red: '#EF4444',
+  teal: '#00E5D4',
 };
 
 export const LeafletMap: React.FC<LeafletMapProps> = ({
@@ -62,12 +63,17 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
+    // Start with a gentle altitude offset, then smoothly glide into target coordinates
+    const initialZoom = Math.max(3, zoom - 2);
     const map = L.map(containerRef.current, {
       center,
-      zoom,
+      zoom: initialZoom,
       scrollWheelZoom: false,
+      zoomControl: true,
     });
 
+    // Standard OpenStreetMap tiles (100% free, public, zero API key required)
+    // Dark telemetry aesthetic is achieved dynamically via .leaflet-tile-pane in index.css
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
@@ -77,7 +83,12 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     mapRef.current = map;
     layerGroupRef.current = group;
 
+    const flyTimer = window.setTimeout(() => {
+      map.flyTo(center, zoom, { duration: 1.4, easeLinearity: 0.2 });
+    }, 150);
+
     return () => {
+      window.clearTimeout(flyTimer);
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
@@ -87,7 +98,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    map.setView(center, zoom);
+    map.flyTo(center, zoom, { duration: 1.2, easeLinearity: 0.2 });
   }, [center[0], center[1], zoom]);
 
   useEffect(() => {
@@ -110,8 +121,8 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     polylines.forEach((line) => {
       const poly = L.polyline(line.coords, {
         color: line.color,
-        weight: 4,
-        opacity: 0.85,
+        weight: 5,
+        opacity: 0.9,
         dashArray: line.dashArray,
       });
       if (line.label) poly.bindPopup(line.label);
@@ -123,7 +134,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
         radius: c.radiusMeters,
         color: c.color,
         fillColor: c.color,
-        fillOpacity: 0.18,
+        fillOpacity: 0.22,
         weight: 2,
       });
       if (c.label) circle.bindPopup(c.label);
@@ -131,18 +142,18 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     });
 
     markers.forEach((m) => {
-      const hex = COLOR_HEX[m.color || 'navy'] || COLOR_HEX.navy;
+      const hex = COLOR_HEX[m.color || 'teal'] || COLOR_HEX.teal;
       const marker = L.circleMarker([m.lat, m.lng], {
-        radius: 9,
+        radius: 10,
         color: '#FFFFFF',
         weight: 2.5,
         fillColor: hex,
         fillOpacity: 1,
       });
       marker.bindPopup(
-        `<div style="font-family:Inter,sans-serif;min-width:160px;">
-          <div style="font-weight:700;font-size:13px;color:#0B1D2B;">${m.title}</div>
-          ${m.subtitle ? `<div style="font-size:12px;color:#475569;margin-top:3px;">${m.subtitle}</div>` : ''}
+        `<div style="font-family:Inter,sans-serif;min-width:180px;background:#060E1C;color:#F1F5F9;padding:6px;border-radius:8px;">
+          <div style="font-weight:700;font-size:13px;color:#38BDF8;">${m.title}</div>
+          ${m.subtitle ? `<div style="font-size:11px;color:#94A3B8;margin-top:3px;font-family:monospace;">${m.subtitle}</div>` : ''}
         </div>`
       );
       marker.addTo(group);
@@ -150,9 +161,26 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
   }, [markers, polylines, circles]);
 
   return (
-    <div
-      ref={containerRef}
-      className={`w-full ${heightClass} rounded-xl border border-slate-200 overflow-hidden bg-slate-100`}
-    />
+    <div className="telemetry-card relative overflow-hidden rounded-2xl border border-sky-400/25 bg-[#060E1C] animate-map-reveal group shadow-glass-md">
+      {/* Top Specular Rim */}
+      <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent z-[500]" />
+
+      {/* Floating Telemetry Coordinates Bar */}
+      <div className="absolute top-3 left-3 z-[500] pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#060E1C]/85 backdrop-blur-md border border-sky-400/30 text-[11px] font-mono text-slate-200 shadow-glass-sm">
+        <span className="w-2 h-2 rounded-full bg-[#00E5D4] animate-pulse shadow-[0_0_8px_#00E5D4]" />
+        <span>RADAR: {center[0].toFixed(3)}° N, {center[1].toFixed(3)}° E</span>
+      </div>
+
+      {/* Map Tile Container */}
+      <div ref={containerRef} className={`w-full ${heightClass}`} />
+
+      {/* Corner Reticle Accents */}
+      <div className="pointer-events-none absolute top-2 right-2 z-[500] text-[10px] font-mono text-sky-400/60">
+        [ + ]
+      </div>
+      <div className="pointer-events-none absolute bottom-2 left-2 z-[500] text-[10px] font-mono text-sky-400/60">
+        [ + ]
+      </div>
+    </div>
   );
 };

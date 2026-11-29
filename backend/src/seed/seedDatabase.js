@@ -14,7 +14,7 @@ async function seedIfEmpty() {
     return;
   }
 
-  console.log('[Seed] Initializing sample KAVAL dataset in MongoDB...');
+  console.log('[Seed] Initializing sample OCTUS dataset in MongoDB...');
 
   const shelters = await Shelter.insertMany([
     {
@@ -83,13 +83,14 @@ async function seedIfEmpty() {
     },
   ]);
 
-  const demoPasswordHash = await bcrypt.hash('kaval2026', 10);
+  const demoPasswordHash = await bcrypt.hash('octus2026', 10);
+  const legacyPasswordHash = await bcrypt.hash('kaval2026', 10);
 
   const primaryHouseholdData = {
-    registrationId: 'KVL-CHN-1042',
+    registrationId: 'OCT-CHN-1042',
     headName: 'Meenakshi Sundaram',
     mobile: '+919840112233',
-    email: 'resident@kaval.demo',
+    email: 'resident@octus.demo',
     address: {
       houseNumber: 'No. 14',
       street: 'Gandhi Salai',
@@ -167,10 +168,10 @@ async function seedIfEmpty() {
 
   const secondaryHouseholds = [
     {
-      registrationId: 'KVL-CHN-1043',
+      registrationId: 'OCT-CHN-1043',
       headName: 'Raghavan Krishnan',
       mobile: '+919840223344',
-      email: 'raghavan@kaval.demo',
+      email: 'raghavan@octus.demo',
       address: {
         houseNumber: '22B',
         street: 'Canal Bank Road',
@@ -194,10 +195,10 @@ async function seedIfEmpty() {
       assignedShelterId: shelters[2]._id,
     },
     {
-      registrationId: 'KVL-CHN-1044',
+      registrationId: 'OCT-CHN-1044',
       headName: 'Farida Begum',
       mobile: '+919840334455',
-      email: 'farida@kaval.demo',
+      email: 'farida@octus.demo',
       address: {
         houseNumber: '7',
         street: 'Lake View Cross St',
@@ -222,10 +223,10 @@ async function seedIfEmpty() {
       assignedShelterId: shelters[3]._id,
     },
     {
-      registrationId: 'KVL-CHN-1045',
+      registrationId: 'OCT-CHN-1045',
       headName: 'Senthil Kumar',
       mobile: '+919840445566',
-      email: 'senthil@kaval.demo',
+      email: 'senthil@octus.demo',
       address: {
         houseNumber: '45',
         street: 'Sardar Patel Ave',
@@ -255,7 +256,7 @@ async function seedIfEmpty() {
   await User.insertMany([
     {
       name: 'Meenakshi Sundaram',
-      email: 'resident@kaval.demo',
+      email: 'resident@octus.demo',
       mobile: '+919840112233',
       passwordHash: demoPasswordHash,
       role: 'household',
@@ -263,9 +264,25 @@ async function seedIfEmpty() {
     },
     {
       name: 'District Disaster Officer (Chennai)',
-      email: 'authority@kaval.demo',
+      email: 'authority@octus.demo',
       mobile: '+919840999000',
       passwordHash: demoPasswordHash,
+      role: 'authority',
+      householdId: null,
+    },
+    {
+      name: 'Meenakshi Sundaram (Legacy)',
+      email: 'resident@kaval.demo',
+      mobile: '+919840112234',
+      passwordHash: legacyPasswordHash,
+      role: 'household',
+      householdId: primaryHousehold._id,
+    },
+    {
+      name: 'District Disaster Officer (Legacy)',
+      email: 'authority@kaval.demo',
+      mobile: '+919840999001',
+      passwordHash: legacyPasswordHash,
       role: 'authority',
       householdId: null,
     },
@@ -350,7 +367,7 @@ async function seedIfEmpty() {
       householdId: primaryHousehold._id,
       mobile: '+919840112233',
       sender: 'system',
-      text: 'KAVAL ALERT (ORANGE): Heavy rain (44mm/hr, demo) near Ram Nagar, Velachery. Your house is in a low-lying zone. Prepare medicines & IDs. Reply SHELTER for accessible shelter info.',
+      text: 'OCTUS ALERT (ORANGE): Heavy rain (44mm/hr, demo) near Ram Nagar, Velachery. Your house is in a low-lying zone. Prepare medicines & IDs. Reply SHELTER for accessible shelter info.',
       intent: 'alert_broadcast',
       isSimulated: true,
     },

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -8,11 +8,12 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
-import { CloudRain, Wind, Waves, Clock, RefreshCw } from 'lucide-react';
+import { CloudRain, Wind, Waves, Clock, RefreshCw, Zap, Radio, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { LeafletMap } from '../../components/LeafletMap';
 import { RiskBadge } from '../../components/RiskBadge';
+import { LoadingState } from '../../components/LoadingState';
 import { RiskStage, SimulationState } from '../../types';
 
 interface LiveResponse {
@@ -39,6 +40,7 @@ export const LiveMonitoringPage: React.FC = () => {
   const { household, refreshProfile } = useAuth();
   const [data, setData] = useState<LiveResponse | null>(null);
   const [switching, setSwitching] = useState(false);
+  const [chartView, setChartView] = useState<'both' | 'rainfall' | 'wind'>('both');
 
   const loadData = () => {
     const lat = household?.coordinates.lat || 12.9781;
@@ -62,38 +64,45 @@ export const LiveMonitoringPage: React.FC = () => {
   };
 
   if (!data) {
-    return <div className="p-8 bg-white rounded-2xl border border-slate-200 text-sm text-slate-500">Loading live flood &amp; cyclone telemetry...</div>;
+    return <LoadingState message="Loading Live Flood & Cyclone Telemetry..." subtext="Fetching Open-Meteo weather & regional radar track" />;
   }
 
   const { weather, simulation, rainfallSeries, householdPrediction, updatedAt } = data;
 
   return (
-    <div className="space-y-6">
-      {/* Demo Scenario Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6 animate-page-switch">
+      {/* CarbonIQ Scenario Controller Bar */}
+      <div className="telemetry-card rounded-2xl p-5 shadow-glass-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+        {/* Specular Top Rim */}
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
+
         <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Prototype Simulation Control (Demo Data)
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#00E5D4] animate-pulse shadow-[0_0_8px_#00E5D4]" />
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-300">
+              Prototype Simulation Control (Live Engine)
+            </span>
           </div>
-          <div className="text-xs text-slate-500">
-            Live baseline from {weather.source} • Last updated: {new Date(updatedAt).toLocaleTimeString()}
+          <div className="text-xs text-slate-400 font-mono mt-1">
+            Feed: <strong className="text-sky-300">{weather.source}</strong> &bull; Synced: {new Date(updatedAt).toLocaleTimeString()}
           </div>
         </div>
+
         <div className="flex flex-wrap gap-2">
           {[
-            { id: 'normal', label: 'Normal (Green)' },
-            { id: 'cyclone_watch', label: 'Cyclone Watch (Orange)' },
-            { id: 'severe_flood', label: 'Severe Flood (Red)' },
-            { id: 'all_clear', label: 'All Clear (Green)' },
+            { id: 'normal', label: 'Normal (Green)', color: 'border-emerald-500/40 text-emerald-300' },
+            { id: 'cyclone_watch', label: 'Cyclone Watch (Orange)', color: 'border-amber-500/40 text-amber-300' },
+            { id: 'severe_flood', label: 'Severe Flood (Red)', color: 'border-red-500/40 text-red-300' },
+            { id: 'all_clear', label: 'All Clear (Green)', color: 'border-teal-500/40 text-teal-300' },
           ].map((s) => (
             <button
               key={s.id}
               disabled={switching}
               onClick={() => switchScenario(s.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+              className={`btn-telemetry px-3 py-1.5 rounded-xl text-xs font-mono font-semibold border transition-all cursor-pointer ${
                 simulation?.activeScenario === s.id
-                  ? 'bg-navy-900 text-white border-navy-900'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  ? 'bg-[#0070FF] text-white border-sky-400 shadow-[0_0_18px_rgba(0,112,255,0.45)] scale-[1.02]'
+                  : 'bg-[#060E1C] text-slate-300 border-sky-400/20 hover:border-sky-400/40 hover:bg-[#0c1a2e]'
               }`}
             >
               {s.label}
@@ -102,114 +111,197 @@ export const LiveMonitoringPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Monitoring Cards */}
+      {/* 4 CarbonIQ-Grade KPI Cards with Glowing Badges */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Rainfall Intensity</span>
-            <CloudRain className="w-4 h-4 text-blue-600" />
+        {/* Card 1: Rainfall */}
+        <div className="telemetry-card rounded-2xl p-5 shadow-glass-sm group">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/70 to-transparent" />
+          <div className="flex items-center justify-between text-xs font-mono text-slate-400">
+            <span className="uppercase tracking-wider">Rainfall Intensity</span>
+            <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 shadow-[0_0_12px_rgba(14,165,233,0.3)]">
+              <CloudRain className="w-4 h-4" />
+            </div>
           </div>
-          <div className="text-2xl font-bold text-navy-900 mt-2">{simulation?.rainfallMmHr} mm/hr</div>
-          <div className="text-xs text-slate-500 mt-1">24h Accumulated: {simulation?.accumulatedRainfallMm} mm</div>
+          <div className="text-3xl font-black font-mono text-white mt-2 tracking-tight">
+            {simulation?.rainfallMmHr} <span className="text-xs font-normal text-sky-300">mm/hr</span>
+          </div>
+          <div className="text-xs font-mono text-slate-400 mt-2 flex items-center justify-between">
+            <span>24h Accum:</span>
+            <span className="text-[#00E5D4] font-bold">{simulation?.accumulatedRainfallMm} mm</span>
+          </div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Cyclone Wind Speed</span>
-            <Wind className="w-4 h-4 text-amber-600" />
+
+        {/* Card 2: Cyclone Wind */}
+        <div className="telemetry-card rounded-2xl p-5 shadow-glass-sm group">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400/70 to-transparent" />
+          <div className="flex items-center justify-between text-xs font-mono text-slate-400">
+            <span className="uppercase tracking-wider">Cyclone Wind</span>
+            <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.3)]">
+              <Wind className="w-4 h-4" />
+            </div>
           </div>
-          <div className="text-2xl font-bold text-navy-900 mt-2">{simulation?.windSpeedKmh} km/h</div>
-          <div className="text-xs text-slate-500 mt-1">{simulation?.cycloneName}</div>
+          <div className="text-3xl font-black font-mono text-white mt-2 tracking-tight">
+            {simulation?.windSpeedKmh} <span className="text-xs font-normal text-amber-300">km/h</span>
+          </div>
+          <div className="text-xs font-mono text-slate-400 mt-2 truncate">
+            Track: <strong className="text-amber-300">{simulation?.cycloneName}</strong>
+          </div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>River / Canal Level</span>
-            <Waves className="w-4 h-4 text-teal-deep" />
+
+        {/* Card 3: River Level */}
+        <div className="telemetry-card rounded-2xl p-5 shadow-glass-sm group">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/70 to-transparent" />
+          <div className="flex items-center justify-between text-xs font-mono text-slate-400">
+            <span className="uppercase tracking-wider">River / Canal Level</span>
+            <div className="w-8 h-8 rounded-xl bg-teal-500/15 border border-[#00E5D4]/30 flex items-center justify-center text-[#00E5D4] shadow-[0_0_12px_rgba(0,229,212,0.3)]">
+              <Waves className="w-4 h-4" />
+            </div>
           </div>
-          <div className="text-2xl font-bold text-navy-900 mt-2">{simulation?.riverLevelMeters} m</div>
-          <div className="text-xs text-slate-500 mt-1">Danger mark: {simulation?.riverDangerMarkMeters} m</div>
+          <div className="text-3xl font-black font-mono text-white mt-2 tracking-tight">
+            {simulation?.riverLevelMeters} <span className="text-xs font-normal text-[#00E5D4]">meters</span>
+          </div>
+          <div className="text-xs font-mono text-slate-400 mt-2 flex items-center justify-between">
+            <span>Danger mark:</span>
+            <span className="text-red-400 font-bold">{simulation?.riverDangerMarkMeters} m</span>
+          </div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Household Prediction</span>
-            <RefreshCw className="w-4 h-4 text-navy-900" />
+
+        {/* Card 4: Household Prediction */}
+        <div className="telemetry-card rounded-2xl p-5 shadow-glass-sm group">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
+          <div className="flex items-center justify-between text-xs font-mono text-slate-400">
+            <span className="uppercase tracking-wider">Household Risk</span>
+            <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 shadow-[0_0_12px_rgba(14,165,233,0.3)]">
+              <RefreshCw className="w-4 h-4" />
+            </div>
           </div>
-          <div className="mt-2">
+          <div className="mt-2.5">
             {householdPrediction && <RiskBadge stage={householdPrediction.stage} compact />}
           </div>
-          <div className="text-xs text-slate-600 mt-2">Score: {householdPrediction?.riskScore ?? household?.riskScore}/100</div>
+          <div className="text-xs font-mono text-slate-300 mt-2 flex items-center justify-between">
+            <span>Score:</span>
+            <span className="font-bold text-white">{householdPrediction?.riskScore ?? household?.riskScore} / 100</span>
+          </div>
         </div>
       </div>
 
-      {/* Charts */}
+      {/* Progression Chart & Live Doppler Map */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <h3 className="font-bold text-navy-900 text-sm mb-4">Rainfall Intensity &amp; Wind Progression (Demo)</h3>
-          <div className="h-64">
+        {/* Animated Area Chart */}
+        <div className="telemetry-card rounded-2xl p-6 shadow-glass-md space-y-4">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#00E5D4] animate-pulse" />
+              <h3 className="font-bold text-white text-sm">Precipitation &amp; Wind Curve (Telemetry)</h3>
+            </div>
+            <div className="flex rounded-xl bg-[#060E1C] p-1 border border-sky-400/20 shadow-inner">
+              {(['both', 'rainfall', 'wind'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setChartView(v)}
+                  className={`btn-telemetry px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold capitalize transition-all cursor-pointer ${
+                    chartView === v
+                      ? 'bg-[#0070FF] text-white shadow-[0_0_12px_rgba(0,112,255,0.4)]'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="h-72 w-full pt-2">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={rainfallSeries}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="time" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Area type="monotone" dataKey="rainfallMm" name="Rainfall (mm/hr)" stroke="#2563EB" fill="#DBEAFE" />
-                <Area type="monotone" dataKey="windKmh" name="Wind (km/h)" stroke="#D97706" fill="#FEF3C7" />
+              <AreaChart
+                key={`area-${chartView}`}
+                data={rainfallSeries}
+                margin={{ top: 10, right: 10, left: -15, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id="rainAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#00E5D4" stopOpacity={0.7} />
+                    <stop offset="95%" stopColor="#0070FF" stopOpacity={0.05} />
+                  </linearGradient>
+                  <linearGradient id="windAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.65} />
+                    <stop offset="95%" stopColor="#D97706" stopOpacity={0.05} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(56, 189, 248, 0.12)" />
+                <XAxis dataKey="time" tick={{ fill: '#94A3B8', fontSize: 11, fontFamily: 'monospace' }} />
+                <YAxis tick={{ fill: '#94A3B8', fontSize: 11, fontFamily: 'monospace' }} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#060E1C',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                    borderRadius: '12px',
+                    color: '#F8FAFC',
+                    fontSize: '12px',
+                    fontFamily: 'monospace',
+                  }}
+                />
+                {(chartView === 'both' || chartView === 'rainfall') && (
+                  <Area
+                    type="monotone"
+                    dataKey="rainfallMm"
+                    name="Rainfall (mm/hr)"
+                    stroke="#00E5D4"
+                    strokeWidth={2.5}
+                    fillOpacity={1}
+                    fill="url(#rainAreaGrad)"
+                    isAnimationActive={true}
+                    animationDuration={1000}
+                  />
+                )}
+                {(chartView === 'both' || chartView === 'wind') && (
+                  <Area
+                    type="monotone"
+                    dataKey="windKmh"
+                    name="Wind Speed (km/h)"
+                    stroke="#F59E0B"
+                    strokeWidth={2}
+                    fillOpacity={1}
+                    fill="url(#windAreaGrad)"
+                    isAnimationActive={true}
+                    animationDuration={1000}
+                  />
+                )}
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Cyclone Track Map */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
-          <h3 className="font-bold text-navy-900 text-sm">Cyclone Trajectory &amp; Household Position (Sample Track)</h3>
+        {/* Live Map */}
+        <div className="telemetry-card rounded-2xl p-6 shadow-glass-md space-y-4">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#0070FF]/80 to-transparent" />
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-white text-sm flex items-center gap-2">
+              <Radio className="w-4 h-4 text-[#00E5D4] animate-pulse" />
+              <span>Regional Doppler &amp; Household Radar Track</span>
+            </h3>
+            <span className="font-mono text-[10px] text-sky-300 px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30">
+              LIVE SENSORS
+            </span>
+          </div>
+
           <LeafletMap
-            center={[12.8, 80.5]}
-            zoom={7}
-            heightClass="h-64"
+            center={[household?.coordinates.lat || 12.9781, household?.coordinates.lng || 80.2202]}
+            zoom={13}
+            heightClass="h-72"
             markers={[
-              ...(household
-                ? [{ id: 'home', lat: household.coordinates.lat, lng: household.coordinates.lng, title: 'Your Household', color: 'red' as const }]
-                : []),
-              ...(simulation?.cycloneTrack || []).map((pt, idx) => ({
-                id: `track-${idx}`,
-                lat: pt.lat,
-                lng: pt.lng,
-                title: `${pt.timeLabel}: ${pt.category}`,
-                subtitle: `Wind ${pt.windKmh} km/h`,
-                color: 'orange' as const,
-              })),
-            ]}
-            polylines={[
               {
-                id: 'cyclone-path',
-                coords: (simulation?.cycloneTrack || []).map((p) => [p.lat, p.lng]),
-                color: '#EA580C',
-                dashArray: '5,5',
-                label: simulation?.cycloneName,
+                id: 'home',
+                lat: household?.coordinates.lat || 12.9781,
+                lng: household?.coordinates.lng || 80.2202,
+                title: 'Your Household',
+                subtitle: `Risk: ${household?.currentRiskStage.toUpperCase()}`,
+                color: household?.currentRiskStage === 'red' ? 'red' : household?.currentRiskStage === 'orange' ? 'orange' : 'teal',
               },
             ]}
           />
-        </div>
-      </div>
-
-      {/* Continuous Monitoring Timeline */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-        <h3 className="font-bold text-navy-900 text-base mb-4 flex items-center gap-2">
-          <Clock className="w-4 h-4 text-teal-deep" />
-          <span>Continuous Situation Evolution Timeline</span>
-        </h3>
-        <div className="space-y-3">
-          {(simulation?.timelineEvents || []).map((ev, i) => (
-            <div key={i} className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-navy-900">{ev.time}</span>
-                  <span className="font-semibold text-sm text-navy-900">{ev.title}</span>
-                </div>
-                <p className="text-xs text-slate-600 mt-1">{ev.detail}</p>
-              </div>
-              <RiskBadge stage={ev.stage} compact />
-            </div>
-          ))}
         </div>
       </div>
     </div>

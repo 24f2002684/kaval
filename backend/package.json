@@ -1,7 +1,7 @@
 {
-  "name": "kaval-backend",
+  "name": "octus-backend",
   "version": "1.0.0",
-  "description": "KAVAL Intelligent Flood & Cyclone Alerting System - Express & MongoDB Backend",
+  "description": "OCTUS Intelligent Flood & Cyclone Alerting System - Express & MongoDB Backend",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

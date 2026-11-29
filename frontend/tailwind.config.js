@@ -7,33 +7,52 @@ export default {
   theme: {
     extend: {
       colors: {
+        obsidian: {
+          950: '#040914',
+          900: '#060E1C',
+          800: '#0B172B',
+          700: '#11223E',
+          600: '#193156',
+        },
+        brand: {
+          blue: '#0070FF',
+          sky: '#0EA5E9',
+          cyan: '#00E5D4',
+          deep: '#0047B3',
+        },
         navy: {
-          900: '#0B1D2B',
-          800: '#10273B',
-          700: '#173652',
-          600: '#1E476B',
+          950: '#040914',
+          900: '#060E1C',
+          800: '#0B172B',
+          700: '#11223E',
+          600: '#193156',
         },
         teal: {
-          deep: '#117C72',
-          DEFAULT: '#117C72',
-          bright: '#16C7B1',
-          light: '#E6FAF7',
+          deep: '#0070FF',
+          DEFAULT: '#0070FF',
+          bright: '#00E5D4',
+          light: '#0B1F3A',
         },
         amber: {
           warning: '#FFB020',
-          light: '#FFF8EB',
+          light: '#291D05',
         },
         red: {
           danger: '#E5484D',
-          light: '#FDF2F2',
+          light: '#2A0B0E',
         },
-        slate: {
-          canvas: '#F1F5F9',
-        }
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
         mono: ['JetBrains Mono', 'Fira Code', 'monospace']
+      },
+      boxShadow: {
+        'glass-sm': 'inset 0 1px 0 0 rgba(255, 255, 255, 0.1), 0 4px 16px rgba(0, 0, 0, 0.4)',
+        'glass-md': 'inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 8px 32px rgba(0, 0, 0, 0.5)',
+        'glass-lg': 'inset 0 1px 0 0 rgba(255, 255, 255, 0.15), 0 16px 48px rgba(0, 0, 0, 0.65)',
+        'glow-sky': '0 0 24px rgba(14, 165, 233, 0.35)',
+        'glow-cyan': '0 0 28px rgba(0, 229, 212, 0.35)',
+        'glow-blue': '0 0 32px rgba(0, 112, 255, 0.4)',
       }
     },
   },

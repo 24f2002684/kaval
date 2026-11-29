@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { AlertItem, RiskStage } from '../../types';
 import { RiskBadge } from '../../components/RiskBadge';
@@ -14,21 +14,25 @@ export const AlertHistoryPage: React.FC = () => {
   const filtered = stageFilter === 'all' ? alerts : alerts.filter((a) => a.stage === stageFilter);
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-6 animate-page-switch">
+      <div className="telemetry-card rounded-2xl p-6 shadow-glass-md flex flex-wrap items-center justify-between gap-4">
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/80 to-transparent" />
         <div>
-          <h2 className="text-lg font-bold text-navy-900">Alert History</h2>
-          <p className="text-xs text-slate-500">Complete log of alerts issued for your household.</p>
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#00E5D4] animate-pulse" />
+            <h2 className="text-lg font-bold text-white tracking-tight">Household Alert Advisory Archive</h2>
+          </div>
+          <p className="text-xs font-mono text-slate-400 mt-1">Complete immutable chronological timeline of issued warnings.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {(['all', 'green', 'yellow', 'orange', 'red'] as const).map((s) => (
             <button
               key={s}
               onClick={() => setStageFilter(s)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize border ${
+              className={`btn-telemetry px-3 py-1.5 rounded-xl text-xs font-mono font-bold capitalize border transition-all cursor-pointer ${
                 stageFilter === s
-                  ? 'bg-navy-900 text-white border-navy-900'
-                  : 'bg-slate-50 text-slate-700 border-slate-200'
+                  ? 'bg-[#0070FF] text-white border-sky-400 shadow-[0_0_14px_rgba(0,112,255,0.4)]'
+                  : 'bg-[#060E1C] text-slate-300 border-sky-400/20 hover:border-sky-400/40'
               }`}
             >
               {s}
@@ -37,36 +41,38 @@ export const AlertHistoryPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-            <tr>
-              <th className="px-5 py-3.5">Date &amp; Time</th>
-              <th className="px-5 py-3.5">Severity</th>
-              <th className="px-5 py-3.5">Type</th>
-              <th className="px-5 py-3.5">Description &amp; Recommended Action</th>
-              <th className="px-5 py-3.5">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200">
-            {filtered.map((a) => (
-              <tr key={a._id} className="hover:bg-slate-50/70">
-                <td className="px-5 py-4 text-xs text-slate-600 whitespace-nowrap">
-                  {new Date(a.issuedAt).toLocaleString()}
-                </td>
-                <td className="px-5 py-4 whitespace-nowrap">
-                  <RiskBadge stage={a.stage} compact />
-                </td>
-                <td className="px-5 py-4 text-xs font-semibold uppercase text-slate-700">{a.type}</td>
-                <td className="px-5 py-4">
-                  <div className="font-semibold text-navy-900">{a.title}</div>
-                  <div className="text-xs text-slate-600 mt-0.5">{a.recommendedAction}</div>
-                </td>
-                <td className="px-5 py-4 text-xs font-semibold capitalize text-slate-700">{a.status}</td>
+      <div className="telemetry-card rounded-2xl shadow-glass-md overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm font-mono">
+            <thead className="bg-[#060E1C] border-b border-sky-400/15 text-[11px] uppercase tracking-wider text-slate-400">
+              <tr>
+                <th className="px-5 py-4">Timestamp</th>
+                <th className="px-5 py-4">Severity Stage</th>
+                <th className="px-5 py-4">Type</th>
+                <th className="px-5 py-4 font-sans font-bold">Advisory &amp; Prescribed Action</th>
+                <th className="px-5 py-4">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-sky-400/10">
+              {filtered.map((a) => (
+                <tr key={a._id} className="hover:bg-[#09172c]/60 transition-colors">
+                  <td className="px-5 py-4 text-xs text-slate-400 whitespace-nowrap">
+                    {new Date(a.issuedAt).toLocaleString()}
+                  </td>
+                  <td className="px-5 py-4 whitespace-nowrap">
+                    <RiskBadge stage={a.stage} compact />
+                  </td>
+                  <td className="px-5 py-4 text-xs font-bold uppercase text-[#00E5D4]">{a.type}</td>
+                  <td className="px-5 py-4 font-sans">
+                    <div className="font-bold text-white">{a.title}</div>
+                    <div className="text-xs text-slate-300 mt-1 font-mono">{a.recommendedAction}</div>
+                  </td>
+                  <td className="px-5 py-4 text-xs font-semibold capitalize text-emerald-400">{a.status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

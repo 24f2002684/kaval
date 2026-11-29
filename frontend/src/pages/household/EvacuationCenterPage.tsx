@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, ShieldAlert, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Users, ShieldAlert, ArrowRight, CheckCircle2, Navigation, Compass } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { EvacuationStatus, Shelter } from '../../types';
@@ -34,60 +34,64 @@ export const EvacuationCenterPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-page-switch">
       {/* Danger & Recommendation */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="telemetry-card rounded-2xl p-6 sm:p-7 shadow-glass-md space-y-5">
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-400/15 pb-3">
           <div>
-            <h2 className="text-lg font-bold text-navy-900">Evacuation Recommendation &amp; Status</h2>
-            <p className="text-xs text-slate-500">
-              Tailored for {household.currentOccupantCount} occupants currently at home
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#00E5D4] animate-pulse" />
+              <h2 className="text-lg font-bold text-white tracking-tight">Evacuation Recommendation &amp; Broadcast Status</h2>
+            </div>
+            <p className="text-xs font-mono text-slate-400 mt-1">
+              Customized for {household.currentOccupantCount} family members currently residing at your doorstep.
             </p>
           </div>
           <RiskBadge stage={household.currentRiskStage} />
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-700 space-y-2">
-          <div className="font-semibold text-navy-900 flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-orange-600" />
+        <div className="p-4 rounded-xl bg-[#060E1C] border border-sky-400/20 text-xs font-mono text-slate-200 space-y-2">
+          <div className="font-bold text-white flex items-center gap-2 text-sm">
+            <ShieldAlert className="w-4 h-4 text-orange-400 shrink-0" />
             <span>
               {household.currentRiskStage === 'red'
-                ? 'Immediate evacuation advised due to high inundation risk.'
+                ? 'Immediate evacuation advised due to critical inundation danger.'
                 : household.currentRiskStage === 'orange'
                   ? 'Early preparation & assisted movement recommended before approach roads flood.'
-                  : 'Evacuation is not currently required, but keep your family plan ready.'}
+                  : 'Evacuation is not currently required; keep emergency kit packed.'}
             </span>
           </div>
-          <p className="text-xs text-slate-600">
-            Reason: {household.geographicalAssessment.riskSummary}
+          <p className="text-slate-400 leading-relaxed">
+            Terrain rationale: {household.geographicalAssessment.riskSummary}
           </p>
         </div>
 
         {/* Status Selector */}
         <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-            Update Your Household Evacuation Status
+          <div className="text-xs font-mono font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+            Broadcast Realtime Evacuation Status to District Operations
           </div>
           <div className="grid sm:grid-cols-4 gap-3">
             {(
               [
                 { id: 'preparing', label: 'Preparing to Evacuate' },
                 { id: 'evacuating', label: 'Evacuating Now' },
-                { id: 'reached_shelter', label: 'Reached Shelter Safely' },
-                { id: 'need_assistance', label: 'Need Assistance' },
+                { id: 'reached_shelter', label: 'Reached Shelter' },
+                { id: 'need_assistance', label: 'Need Assisted Rescue' },
               ] as const
             ).map((st) => (
               <button
                 key={st.id}
                 disabled={updating}
                 onClick={() => updateStatus(st.id)}
-                className={`p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                className={`btn-telemetry p-3.5 rounded-xl border text-xs font-mono font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                   household.evacuationStatus === st.id
-                    ? 'bg-navy-900 text-white border-navy-900'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    ? 'bg-[#0070FF] text-white border-sky-400 shadow-[0_0_18px_rgba(0,112,255,0.45)] scale-[1.02]'
+                    : 'bg-[#060E1C] text-slate-300 border-sky-400/15 hover:border-sky-400/35 hover:bg-[#0c1a2e]'
                 }`}
               >
-                {household.evacuationStatus === st.id && <CheckCircle2 className="w-4 h-4 text-teal-bright shrink-0" />}
+                {household.evacuationStatus === st.id && <CheckCircle2 className="w-4 h-4 text-[#00E5D4] shrink-0" />}
                 <span>{st.label}</span>
               </button>
             ))}
@@ -96,82 +100,75 @@ export const EvacuationCenterPage: React.FC = () => {
       </div>
 
       {/* Family-Aware Evacuation Plan */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-navy-900 flex items-center gap-2">
-            <Users className="w-5 h-5 text-teal-deep" />
+      <div className="telemetry-card rounded-2xl p-6 sm:p-7 shadow-glass-md space-y-4">
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
+        <div className="flex items-center justify-between border-b border-sky-400/15 pb-2.5">
+          <h3 className="text-base font-bold text-white flex items-center gap-2">
+            <Users className="w-5 h-5 text-sky-400" />
             <span>Family-Aware Evacuation Arrangement</span>
           </h3>
-          <span className="text-xs text-slate-500">Family kept together by default</span>
+          <span className="text-xs font-mono text-sky-300">Unity First: Families kept together</span>
         </div>
 
         <div className="grid md:grid-cols-2 gap-4">
-          <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
-            <div className="text-xs font-bold uppercase text-amber-900">
+          <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2 font-mono text-xs">
+            <div className="font-bold uppercase tracking-wider text-amber-300">
               Members Requiring Assistance ({assistMembers.length})
             </div>
             {assistMembers.length > 0 ? (
-              <ul className="space-y-2 text-sm">
+              <ul className="space-y-2">
                 {assistMembers.map((m, i) => (
-                  <li key={i} className="bg-white p-3 rounded-lg border border-amber-200">
-                    <div className="font-semibold text-navy-900">{m.name} (Age {m.age})</div>
-                    <div className="text-xs text-slate-600 mt-0.5">
-                      Mobility: {m.mobilityStatus.replace('_', ' ')} {m.medicalNeeds ? `• ${m.medicalNeeds}` : ''}
+                  <li key={i} className="bg-[#060E1C] p-3 rounded-lg border border-amber-500/25">
+                    <div className="font-bold text-white font-sans text-sm">{m.name} (Age {m.age})</div>
+                    <div className="text-slate-400 mt-1">
+                      Mobility: <strong className="text-amber-300 capitalize">{m.mobilityStatus.replace('_', ' ')}</strong> {m.medicalNeeds ? `• ${m.medicalNeeds}` : ''}
                     </div>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-slate-600">No members flagged with special mobility constraints.</p>
+              <p className="text-slate-400">No members flagged with mobility or medical constraints.</p>
             )}
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-            <div className="text-xs font-bold uppercase text-slate-600">
+          <div className="p-4 rounded-xl bg-[#060E1C] border border-sky-400/15 space-y-2 font-mono text-xs">
+            <div className="font-bold uppercase tracking-wider text-slate-300">
               Accompanying &amp; Independent Members ({independentMembers.length})
             </div>
-            <ul className="space-y-2 text-sm">
+            <ul className="space-y-2">
               {independentMembers.map((m, i) => (
-                <li key={i} className="bg-white p-3 rounded-lg border border-slate-200">
-                  <div className="font-semibold text-navy-900">{m.name} (Age {m.age})</div>
-                  <div className="text-xs text-slate-500">{m.relationship} • Can assist vulnerable members</div>
+                <li key={i} className="bg-[#091526] p-3 rounded-lg border border-sky-400/15">
+                  <div className="font-bold text-white font-sans text-sm">{m.name} (Age {m.age})</div>
+                  <div className="text-slate-400 mt-1">{m.relationship} &bull; Can assist vulnerable members</div>
                 </li>
               ))}
             </ul>
           </div>
         </div>
-      </div>
 
-      {/* Recommended Shelter Card */}
-      {recommendedShelter && (
-        <div className="bg-teal-50/60 border-2 border-teal-200 rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-teal-800">
-              Best-Suited Shelter for Your Family
+        {recommendedShelter && (
+          <div className="p-4 rounded-xl bg-gradient-to-r from-sky-500/15 to-[#0070FF]/10 border border-sky-400/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 mt-2">
+            <div>
+              <div className="text-xs font-mono font-bold text-[#00E5D4] uppercase tracking-wider">
+                Assigned Safe Shelter Match
+              </div>
+              <div className="text-base font-bold text-white mt-0.5">{recommendedShelter.name}</div>
+              <div className="text-xs font-mono text-slate-300 mt-0.5">
+                {recommendedShelter.address} &bull; {recommendedShelter.distanceKm} km away &bull; {recommendedShelter.remainingSeats} seats open
+              </div>
             </div>
-            <h3 className="text-lg font-bold text-navy-900 mt-1">{recommendedShelter.name}</h3>
-            <p className="text-xs text-slate-600 mt-1">{recommendedShelter.address}</p>
-            <div className="text-xs font-semibold text-teal-800 mt-2">
-              Suitability Score: {recommendedShelter.suitabilityScore}/100 • {recommendedShelter.distanceKm} km away
+            <div className="flex gap-2">
+              <Link
+                to={`/household/directions?shelterId=${recommendedShelter._id}`}
+                className="btn-telemetry px-4 py-2.5 rounded-xl bg-[#0070FF] hover:bg-[#0EA5E9] text-white font-mono text-xs font-bold flex items-center gap-1.5 shadow-[0_0_14px_rgba(0,112,255,0.4)]"
+              >
+                <span>Walking Directions</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
           </div>
-          <div className="flex flex-wrap gap-3 shrink-0">
-            <Link
-              to="/household/shelters"
-              className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-navy-900 text-xs font-semibold border border-slate-300"
-            >
-              Compare All Shelters
-            </Link>
-            <Link
-              to="/household/directions"
-              className="px-5 py-2.5 rounded-xl bg-teal-deep hover:bg-navy-900 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
-            >
-              <span>Step-by-Step Directions</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };

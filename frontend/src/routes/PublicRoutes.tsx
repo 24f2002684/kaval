@@ -11,8 +11,10 @@ import { RegistrationConfirmationPage } from '../pages/public/RegistrationConfir
 export const publicRoutes = (
   <>
     <Route path="/" element={<LandingPage />} />
-    <Route path="/login" element={<LoginPage />} />
-    <Route path="/register" element={<RegisterHouseholdPage />} />
+    <Route path="/login" element={<LoginPage defaultTab="login" />} />
+    <Route path="/signup" element={<LoginPage defaultTab="signup" />} />
+    <Route path="/register" element={<LoginPage defaultTab="signup" />} />
+    <Route path="/register/onboarding" element={<RegisterHouseholdPage />} />
     <Route path="/register/document" element={<DocumentUploadPage />} />
     <Route path="/register/verify" element={<VerifyExtractionPage />} />
     <Route path="/register/confirm" element={<RegistrationConfirmationPage />} />

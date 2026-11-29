@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Route, MapPin, Navigation, Info } from 'lucide-react';
+import { Route, MapPin, Navigation, Info, Compass, ShieldCheck } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { LeafletMap } from '../../components/LeafletMap';
+import { LoadingState } from '../../components/LoadingState';
 import { Shelter } from '../../types';
 
 interface DirectionsResponse {
@@ -27,7 +28,7 @@ export const EvacuationDirectionsPage: React.FC = () => {
   const { household } = useAuth();
   const [searchParams] = useSearchParams();
   const [data, setData] = useState<DirectionsResponse | null>(null);
-  const [showMap, setShowMap] = useState(false);
+  const [showMap, setShowMap] = useState(true);
 
   useEffect(() => {
     const queryId = searchParams.get('shelterId');
@@ -51,64 +52,76 @@ export const EvacuationDirectionsPage: React.FC = () => {
   }, [household?._id, searchParams]);
 
   if (!data) {
-    return <div className="p-8 bg-white rounded-2xl border border-slate-200 text-sm text-slate-500">Loading evacuation directions...</div>;
+    return <LoadingState message="Calculating Safe Evacuation Route..." subtext="Evaluating dry path corridors & accessible shelters" />;
   }
 
   const { shelter, directions } = data;
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-6 animate-page-switch">
+      {/* Route Header Card */}
+      <div className="telemetry-card rounded-2xl p-6 sm:p-7 shadow-glass-md space-y-4">
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold text-navy-900 flex items-center gap-2">
-              <Route className="w-5 h-5 text-teal-deep" />
-              <span>Natural-Language Evacuation Directions</span>
-            </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              Clear, landmark-based walking &amp; transit instructions designed for rapid reading.
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#00E5D4] animate-pulse" />
+              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                <Route className="w-5 h-5 text-[#00E5D4]" />
+                <span>Natural-Language Evacuation Directions</span>
+              </h2>
+            </div>
+            <p className="text-xs font-mono text-slate-400 mt-1">
+              Clear, landmark-based walking &amp; transit instructions designed for high-stress offline navigation.
             </p>
           </div>
-          <div className="text-right">
-            <div className="text-sm font-bold text-navy-900">{directions.distanceKm} km</div>
-            <div className="text-xs text-slate-500">Est. {directions.estimatedWalkMinutes} min</div>
+          <div className="text-right font-mono">
+            <div className="text-2xl font-black text-white">{directions.distanceKm} km</div>
+            <div className="text-xs text-[#00E5D4] font-semibold">Est. {directions.estimatedWalkMinutes} mins</div>
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+        <div className="grid sm:grid-cols-2 gap-4 p-4 rounded-xl bg-[#060E1C]/90 border border-sky-400/15 text-xs font-mono">
           <div>
-            <span className="text-slate-500 uppercase font-semibold">Starting Location</span>
-            <div className="text-navy-900 font-semibold mt-1">{directions.startingLocation}</div>
+            <span className="text-slate-400 uppercase tracking-wider font-semibold">Starting Point</span>
+            <div className="text-white font-bold mt-1 text-sm">{directions.startingLocation}</div>
           </div>
           <div>
-            <span className="text-slate-500 uppercase font-semibold">Destination Shelter</span>
-            <div className="text-navy-900 font-semibold mt-1">{directions.destination}</div>
+            <span className="text-[#38BDF8] uppercase tracking-wider font-semibold">Designated Relief Shelter</span>
+            <div className="text-white font-bold mt-1 text-sm">{directions.destination}</div>
           </div>
         </div>
 
-        <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 flex items-start gap-2 text-xs text-blue-900">
-          <Info className="w-4 h-4 shrink-0 mt-0.5 text-blue-600" />
+        <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-400/25 flex items-start gap-2.5 text-xs font-mono text-sky-200">
+          <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#00E5D4]" />
           <span>{directions.note}</span>
         </div>
       </div>
 
-      {/* Primary Natural Language Steps */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h3 className="text-base font-bold text-navy-900">Step-by-Step Instructions</h3>
-        <ol className="space-y-4">
+      {/* Step-by-Step Instructions */}
+      <div className="telemetry-card rounded-2xl p-6 sm:p-7 shadow-glass-md space-y-4">
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
+        <h3 className="text-base font-bold text-white flex items-center gap-2">
+          <Compass className="w-4 h-4 text-sky-400" />
+          <span>Step-by-Step Walking Navigation</span>
+        </h3>
+        <ol className="space-y-3.5">
           {directions.steps.map((step) => (
-            <li key={step.stepNumber} className="flex gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50/70">
-              <div className="w-8 h-8 rounded-full bg-navy-900 text-white font-bold text-sm flex items-center justify-center shrink-0">
+            <li
+              key={step.stepNumber}
+              className="flex gap-4 p-4 rounded-xl border border-sky-400/15 bg-[#060E1C]/80 transition-all duration-200 hover:border-sky-400/35 hover:bg-[#09172c]"
+            >
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0070FF] to-[#0EA5E9] text-white font-bold text-sm font-mono flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(0,112,255,0.4)]">
                 {step.stepNumber}
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-medium text-navy-900 leading-relaxed">{step.instruction}</p>
-                <div className="flex flex-wrap gap-3 text-xs text-slate-500">
-                  <span className="flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-teal-deep" />
-                    Landmark: <strong className="text-slate-700">{step.landmark}</strong>
+                <p className="text-sm font-medium text-white leading-relaxed">{step.instruction}</p>
+                <div className="flex flex-wrap gap-4 text-xs font-mono text-slate-400">
+                  <span className="flex items-center gap-1.5 text-sky-300">
+                    <MapPin className="w-3.5 h-3.5 text-[#00E5D4]" />
+                    Landmark: <strong className="text-white">{step.landmark}</strong>
                   </span>
-                  <span>Approx. {step.distanceMeters} m</span>
+                  <span>Approx. {step.distanceMeters} meters</span>
                 </div>
               </div>
             </li>
@@ -116,16 +129,17 @@ export const EvacuationDirectionsPage: React.FC = () => {
         </ol>
       </div>
 
-      {/* Optional Map Supplement */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+      {/* Route Map Supplement */}
+      <div className="telemetry-card rounded-2xl p-6 shadow-glass-md space-y-4">
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
         <div className="flex items-center justify-between">
-          <span className="text-sm font-bold text-navy-900 flex items-center gap-2">
-            <Navigation className="w-4 h-4 text-teal-deep" />
-            <span>Optional Route Map Supplement</span>
+          <span className="text-sm font-bold text-white flex items-center gap-2">
+            <Navigation className="w-4 h-4 text-[#00E5D4]" />
+            <span>Telemetry Route Map Visualization</span>
           </span>
           <button
             onClick={() => setShowMap(!showMap)}
-            className="px-3.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-navy-900 hover:bg-slate-50"
+            className="btn-telemetry px-3.5 py-1.5 rounded-xl border border-sky-400/20 text-xs font-mono font-semibold text-white hover:bg-[#060E1C] cursor-pointer"
           >
             {showMap ? 'Hide Map' : 'Show Route on Map'}
           </button>
@@ -135,24 +149,22 @@ export const EvacuationDirectionsPage: React.FC = () => {
           <LeafletMap
             center={[household.coordinates.lat, household.coordinates.lng]}
             zoom={14}
-            heightClass="h-72"
+            heightClass="h-80"
             markers={[
-              { id: 'start', lat: household.coordinates.lat, lng: household.coordinates.lng, title: 'Start: Your House', color: 'navy' },
-              { id: 'end', lat: shelter.coordinates.lat, lng: shelter.coordinates.lng, title: shelter.name, color: 'green' },
-            ]}
-            polylines={[
               {
-                id: 'evac-route',
-                coords: [
-                  [household.coordinates.lat, household.coordinates.lng],
-                  [
-                    (household.coordinates.lat + shelter.coordinates.lat) / 2 + 0.001,
-                    (household.coordinates.lng + shelter.coordinates.lng) / 2,
-                  ],
-                  [shelter.coordinates.lat, shelter.coordinates.lng],
-                ],
-                color: '#0D9488',
-                label: 'Recommended Evacuation Route',
+                id: 'home',
+                lat: household.coordinates.lat,
+                lng: household.coordinates.lng,
+                title: 'Starting Point (Home)',
+                color: 'teal',
+              },
+              {
+                id: shelter._id,
+                lat: shelter.coordinates.lat,
+                lng: shelter.coordinates.lng,
+                title: shelter.name,
+                subtitle: `${shelter.capacity - shelter.currentOccupancy} seats open`,
+                color: 'green',
               },
             ]}
           />

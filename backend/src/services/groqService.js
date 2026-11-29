@@ -165,7 +165,7 @@ async function classifyHouseholdRiskWithGroq({ household, weather, simulation })
       {
         role: 'system',
         content:
-          'You are KAVAL, a household-level disaster risk classifier. Return ONLY JSON with: ' +
+          'You are OCTUS, a household-level disaster risk classifier. Return ONLY JSON with: ' +
           'stage ("green"|"yellow"|"orange"|"red"), riskScore (0-100), title, whatIsHappening, whyReceiving, potentialImpact, recommendedAction, evacuationRecommended (boolean). Use simple, clear language for ordinary residents.',
       },
       { role: 'user', content: JSON.stringify(prompt) },
@@ -268,7 +268,7 @@ async function answerSmsAssistantWithGroq({ message, household, nearestShelter, 
       {
         role: 'system',
         content:
-          'You are the KAVAL SMS Emergency Assistant. Reply in plain text under 300 characters, clear for basic mobile phones and elderly users. Never invent live government orders; clearly reference the household context provided.',
+          'You are the OCTUS SMS Emergency Assistant. Reply in plain text under 300 characters, clear for basic mobile phones and elderly users. Never invent live government orders; clearly reference the household context provided.',
       },
       { role: 'user', content: `Context: ${JSON.stringify(context)}\nUser SMS: "${message}"` },
     ],
@@ -312,14 +312,14 @@ async function answerSmsAssistantWithGroq({ message, household, nearestShelter, 
     return {
       provider: 'sms-rule-fallback',
       intent: 'risk_status',
-      reply: `KAVAL Status for ${context.locality}: Stage ${context.riskStage}. Rainfall is ${context.rainfallMmHr} mm/hr (Demo). Low-lying drains are being monitored. Stay alert.`,
+      reply: `OCTUS Status for ${context.locality}: Stage ${context.riskStage}. Rainfall is ${context.rainfallMmHr} mm/hr (Demo). Low-lying drains are being monitored. Stay alert.`,
     };
   }
 
   return {
     provider: 'sms-rule-fallback',
     intent: 'general',
-    reply: `KAVAL Alert (${context.riskStage}): ${context.locality} is under monitoring (${context.rainfallMmHr} mm/hr). Nearest shelter: ${context.nearestShelter}. Ask about risk, shelter, or what to carry.`,
+    reply: `OCTUS Alert (${context.riskStage}): ${context.locality} is under monitoring (${context.rainfallMmHr} mm/hr). Nearest shelter: ${context.nearestShelter}. Ask about risk, shelter, or what to carry.`,
   };
 }
 

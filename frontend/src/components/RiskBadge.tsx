@@ -9,25 +9,25 @@ const STAGE_CONFIG: Record<
   green: {
     label: 'Green — Normal Conditions',
     shortLabel: 'Normal',
-    classes: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    classes: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
     icon: ShieldCheck,
   },
   yellow: {
     label: 'Yellow — Potential Threat Developing',
     shortLabel: 'Watch',
-    classes: 'bg-amber-50 text-amber-800 border-amber-200',
+    classes: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
     icon: AlertTriangle,
   },
   orange: {
     label: 'Orange — Elevated Risk (Prepare)',
     shortLabel: 'Prepare',
-    classes: 'bg-orange-50 text-orange-800 border-orange-300',
+    classes: 'bg-orange-500/15 text-orange-300 border-orange-500/35',
     icon: AlertOctagon,
   },
   red: {
     label: 'Red — Immediate Danger',
     shortLabel: 'Danger',
-    classes: 'bg-red-50 text-red-800 border-red-300',
+    classes: 'bg-red-500/15 text-red-300 border-red-500/35',
     icon: Siren,
   },
 };

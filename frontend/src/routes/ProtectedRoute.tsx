@@ -2,13 +2,16 @@ import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { UserRole } from '../types';
+import { LoadingState } from '../components/LoadingState';
 
 export const ProtectedRoute: React.FC<{ role: UserRole; children: React.ReactNode }> = ({ role, children }) => {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-500">
-        Loading session...
+      <div className="min-h-screen flex items-center justify-center bg-[#040914] p-6">
+        <div className="max-w-xl w-full">
+          <LoadingState message="Verifying Session..." subtext="Authenticating your OCTUS workspace" />
+        </div>
       </div>
     );
   }

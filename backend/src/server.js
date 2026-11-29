@@ -26,7 +26,7 @@ app.use(express.json({ limit: '10mb' }));
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    service: 'KAVAL Express Backend',
+    service: 'OCTUS Express Backend',
     timestamp: new Date().toISOString(),
   });
 });
@@ -46,7 +46,7 @@ async function start() {
   await connectDB();
   await seedIfEmpty();
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[Server] KAVAL Express API running on http://0.0.0.0:${PORT}`);
+    console.log(`[Server] OCTUS Express API running on http://0.0.0.0:${PORT}`);
   });
 }
 

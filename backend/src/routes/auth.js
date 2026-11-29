@@ -59,8 +59,19 @@ router.post('/login', async (req, res) => {
     }
 
     const clean = identifier.trim();
+    const cleanLower = clean.toLowerCase();
+    const altEmail = cleanLower.includes('@octus.demo')
+      ? cleanLower.replace('@octus.demo', '@kaval.demo')
+      : cleanLower.includes('@kaval.demo')
+        ? cleanLower.replace('@kaval.demo', '@octus.demo')
+        : cleanLower;
+
     const user = await User.findOne({
-      $or: [{ email: clean.toLowerCase() }, { mobile: clean }],
+      $or: [
+        { email: cleanLower },
+        { email: altEmail },
+        { mobile: clean }
+      ],
     });
 
     if (!user) {
@@ -93,8 +104,9 @@ router.post('/login', async (req, res) => {
 router.post('/demo', async (req, res) => {
   try {
     const { role = 'household' } = req.body;
-    const email = role === 'authority' ? 'authority@kaval.demo' : 'resident@kaval.demo';
-    const user = await User.findOne({ email });
+    const emailOctus = role === 'authority' ? 'authority@octus.demo' : 'resident@octus.demo';
+    const emailKaval = role === 'authority' ? 'authority@kaval.demo' : 'resident@kaval.demo';
+    const user = await User.findOne({ email: { $in: [emailOctus, emailKaval] } });
     if (!user) {
       return res.status(404).json({ error: 'Demo user not seeded yet.' });
     }

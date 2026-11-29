@@ -1,0 +1,20 @@
+import { Route } from 'react-router-dom';
+
+import { LandingPage } from '../pages/public/LandingPage';
+import { LoginPage } from '../pages/public/LoginPage';
+import { RegisterHouseholdPage } from '../pages/public/RegisterHouseholdPage';
+import { DocumentUploadPage } from '../pages/public/DocumentUploadPage';
+import { VerifyExtractionPage } from '../pages/public/VerifyExtractionPage';
+import { RegistrationConfirmationPage } from '../pages/public/RegistrationConfirmationPage';
+
+// Public & onboarding routes (6)
+export const publicRoutes = (
+  <>
+    <Route path="/" element={<LandingPage />} />
+    <Route path="/login" element={<LoginPage />} />
+    <Route path="/register" element={<RegisterHouseholdPage />} />
+    <Route path="/register/document" element={<DocumentUploadPage />} />
+    <Route path="/register/verify" element={<VerifyExtractionPage />} />
+    <Route path="/register/confirm" element={<RegistrationConfirmationPage />} />
+  </>
+);

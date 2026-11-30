@@ -9,9 +9,10 @@ import {
   CartesianGrid,
   Cell,
 } from 'recharts';
-import { Info, Activity, Wind, CloudRain, ShieldAlert, Sparkles, Filter } from 'lucide-react';
+import { Info, Wind, CloudRain } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
+import { LoadingState } from '../../components/LoadingState';
 
 interface HistoricalEvent {
   year: number;
@@ -28,11 +29,13 @@ export const HistoricalDisasterPage: React.FC = () => {
   const [events, setEvents] = useState<HistoricalEvent[]>([]);
   const [note, setNote] = useState('');
   const [exposedYears, setExposedYears] = useState<number[]>([]);
+  const [loading, setLoading] = useState(true);
   const [metric, setMetric] = useState<'peakRainfallMm' | 'maxWindKmh'>('peakRainfallMm');
   const [typeFilter, setTypeFilter] = useState<'all' | 'flood' | 'cyclone'>('all');
 
   useEffect(() => {
     if (!household) return;
+    setLoading(true);
     api
       .get<{ events: HistoricalEvent[]; note: string; householdExposedYears: number[] }>(
         `/households/${household._id}/historical-disasters`
@@ -42,14 +45,25 @@ export const HistoricalDisasterPage: React.FC = () => {
         setNote(res.note);
         setExposedYears(res.householdExposedYears || []);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, [household?._id, household?.coordinates?.lat, household?.coordinates?.lng]);
+
+  if (!household || loading) {
+    return (
+      <LoadingState
+        variant="chart"
+        message="Analyzing 10-Year Historical Archive..."
+        subtext="Querying Open-Meteo ERA5 rainfall & wind records for your coordinates"
+      />
+    );
+  }
 
   const filteredEvents =
     typeFilter === 'all' ? events : events.filter((e) => e.type === typeFilter);
 
   return (
-    <div className="space-y-6 animate-page-switch">
+    <div className="space-y-6 animate-page-switch stagger-enter">
       {/* Information Banner with Glassmorphic Highlight */}
       <div className="telemetry-card p-4 rounded-2xl border border-sky-400/25 bg-gradient-to-r from-sky-500/15 via-[#081527] to-[#081527] flex items-start gap-3.5 text-sm text-sky-200">
         <div className="p-2 rounded-xl bg-sky-500/20 border border-sky-400/30 text-sky-300 shrink-0 mt-0.5">
@@ -269,8 +283,14 @@ export const HistoricalDisasterPage: React.FC = () => {
                       {ev.year}
                     </span>
                     <span className="font-bold text-sm text-slate-100">{ev.event}</span>
-                    <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                      {ev.type}
+                    <span
+                      className={`text-[10px] uppercase font-mono px-2 py-0.5 rounded-full border ${
+                        ev.type === 'normal'
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                          : 'bg-slate-800 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      {ev.type === 'normal' ? 'No Disaster' : ev.type}
                     </span>
                   </div>
                   <div className="flex items-center gap-4 text-xs font-mono">

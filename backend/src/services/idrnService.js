@@ -200,23 +200,39 @@ async function fetchSurroundingFeatures(lat = 12.9781, lng = 80.2202, locality =
  */
 function evaluateLiveHouseholdRisk({ household, weather, flood, elevationMeters }) {
   const rainMmHr = Number(weather?.precipitationMm ?? 0);
+  const hourlyPrecip = Array.isArray(weather?.hourlyPrecipitation) ? weather.hourlyPrecipitation : [];
+  const upcomingPeakRainMm = hourlyPrecip.length > 0 ? Math.max(...hourlyPrecip.slice(0, 6).map((v) => Number(v || 0))) : rainMmHr;
+  const effectiveRain = Math.max(rainMmHr, upcomingPeakRainMm * 0.75);
+
   const windKmh = Number(weather?.windSpeedKmh ?? 15);
   const gustsKmh = Number(weather?.windGustsKmh ?? windKmh * 1.3);
   const riverMeters = Number(flood?.estimatedRiverMeters ?? 2.4);
   const dangerMark = Number(flood?.dangerMarkMeters ?? 5.2);
   const isLowLying = elevationMeters < 6.0;
 
+  const hd = household?.houseDetails || {};
+  const floorLevel = hd.floorLevel || household?.geographicalAssessment?.floorLevel || 'Ground Floor';
+
   const hasVulnerableMember = (household?.members || []).some(
-    (m) => m.age >= 65 || m.mobilityStatus !== 'independent' || m.requiresAssistance
+    (m) => m.age >= 65 || m.age <= 5 || m.mobilityStatus !== 'independent' || m.requiresAssistance
   );
 
-  // Score calculation (0 - 100) from real physical parameters
-  let score = 12;
-  if (isLowLying) score += 16;
+  // Score calculation (0 - 100) from live physical + structural parameters
+  let score = 10;
+  if (isLowLying) score += 14;
   if (elevationMeters < 3.5) score += 10;
 
-  // Rainfall contribution
-  score += Math.min(35, Math.round(rainMmHr * 1.1));
+  // Structural & floor contribution
+  if (floorLevel === 'Basement / Semi-Basement') score += 14;
+  else if (floorLevel === 'Ground Floor') score += 8;
+  if (hd.plinthLevel === 'Below street level') score += 10;
+  else if (hd.plinthLevel === 'Level with street') score += 4;
+  if (hd.hasBasement) score += 4;
+  if (hd.structureType === 'Timber / Metal Sheet / Semi-Permanent') score += 10;
+  if (hd.buildingAge === '30+ years') score += 6;
+
+  // Live & near-term rainfall contribution
+  score += Math.min(35, Math.round(effectiveRain * 1.15));
 
   // Wind contribution
   if (windKmh >= 60 || gustsKmh >= 80) score += 20;
@@ -228,16 +244,16 @@ function evaluateLiveHouseholdRisk({ household, weather, flood, elevationMeters 
   else if (riverMeters >= dangerMark * 0.8) score += 14;
   else if (flood?.dischargeRatio >= 1.5) score += 10;
 
-  if (hasVulnerableMember && score >= 35) score += 6;
+  if (hasVulnerableMember && score >= 32) score += 6;
 
   score = Math.max(5, Math.min(98, score));
 
   let stage = 'green';
   if (score >= 78 || riverMeters >= dangerMark || rainMmHr >= 50) {
     stage = 'red';
-  } else if (score >= 55 || rainMmHr >= 25 || windKmh >= 55 || (isLowLying && rainMmHr >= 12)) {
+  } else if (score >= 55 || effectiveRain >= 22 || windKmh >= 55 || (isLowLying && effectiveRain >= 10)) {
     stage = 'orange';
-  } else if (score >= 32 || rainMmHr >= 5 || windKmh >= 32) {
+  } else if (score >= 34 || effectiveRain >= 4 || windKmh >= 32) {
     stage = 'yellow';
   }
 
@@ -245,6 +261,7 @@ function evaluateLiveHouseholdRisk({ household, weather, flood, elevationMeters 
     stage,
     riskScore: score,
     rainMmHr,
+    upcomingPeakRainMm: Number(upcomingPeakRainMm.toFixed(1)),
     windKmh,
     gustsKmh,
     riverMeters,

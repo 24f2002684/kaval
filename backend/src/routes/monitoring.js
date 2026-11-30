@@ -71,6 +71,11 @@ async function evaluateAndAutoAlert(household, { autoCreateAlert = true } = {}) 
         !latestAlert || Date.now() - new Date(latestAlert.issuedAt).getTime() > 6 * 60 * 60 * 1000;
 
       if (stageChanged || staleOrMissing) {
+        // Supersede previous active alerts so Alert Center never shows conflicting stages simultaneously
+        await Alert.updateMany(
+          { householdId: household._id, status: 'active' },
+          { $set: { status: 'resolved' } }
+        );
         autoAlertCreated = await Alert.create({
           householdId: household._id,
           stage: household.currentRiskStage,

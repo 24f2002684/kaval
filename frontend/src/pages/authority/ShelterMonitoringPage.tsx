@@ -2,17 +2,27 @@
 import { Building2, Plus, Minus, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { api } from '../../services/api';
 import { Shelter } from '../../types';
+import { LoadingState } from '../../components/LoadingState';
 
 export const ShelterMonitoringPage: React.FC = () => {
   const [shelters, setShelters] = useState<Shelter[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const load = () => {
-    api.get<{ shelters: Shelter[] }>('/shelters').then((r) => setShelters(r.shelters)).catch(() => {});
+    api
+      .get<{ shelters: Shelter[] }>('/shelters')
+      .then((r) => setShelters(r.shelters))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
     load();
   }, []);
+
+  if (loading) {
+    return <LoadingState message="Loading Shelter Capacity..." subtext="Syncing live headcounts & wheelchair accessibility status" />;
+  }
 
   const updateOccupancy = async (id: string, delta: number, current: number, capacity: number) => {
     const next = Math.max(0, Math.min(capacity, current + delta));

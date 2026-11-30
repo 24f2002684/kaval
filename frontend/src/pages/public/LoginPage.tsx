@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, User, ShieldCheck, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Eye, EyeOff, User, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { AuthLoadingOverlay } from '../../components/AuthLoadingOverlay';
 import { api } from '../../services/api';
@@ -21,8 +21,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ defaultTab = 'login' }) =>
 
   // Form fields
   const [name, setName] = useState('');
-  const [identifier, setIdentifier] = useState('resident@octus.demo');
-  const [password, setPassword] = useState('octus2026');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   // UI States
@@ -45,47 +45,27 @@ export const LoginPage: React.FC<LoginPageProps> = ({ defaultTab = 'login' }) =>
 
       if (mode === 'login') {
         const user = await login(identifier, password);
-        const target = user.role === 'authority' ? '/authority' : '/household';
+        const target =
+          user.role === 'authority'
+            ? '/authority'
+            : user.householdId
+              ? '/household'
+              : '/register/onboarding';
         setPendingRedirect(target);
       } else {
-        // Quick Sign up
-        const payload = {
-          headName: name || 'Resident',
-          mobile: identifier.includes('@') ? '+919840112233' : identifier,
-          email: identifier.includes('@') ? identifier : `${identifier.replace(/\D/g, '')}@octus.demo`,
-          password: password || 'octus2026',
-          address: {
-            houseNumber: '14',
-            street: 'Balkampet Main Road',
-            locality: 'Begumpet',
-            city: 'Hyderabad',
-            district: 'Hyderabad',
-            state: 'Telangana',
-            pinCode: '500016',
-          },
-          coordinates: { lat: 17.4447, lng: 78.4664 },
-          registeredMemberCount: 1,
-          currentOccupantCount: 1,
-          members: [
-            {
-              name: name || 'Resident',
-              age: 35,
-              gender: 'Other',
-              relationship: 'Head',
-              mobilityStatus: 'independent',
-              medicalNeeds: '',
-              requiresAssistance: false,
-            },
-          ],
-        };
+        const res = await api.post<{ token: string; user: any }>('/auth/register', {
+          name: name.trim(),
+          email: identifier.trim(),
+          password,
+          role: 'household',
+        });
 
-        const res = await api.post<{ token: string; user: any; household: any }>(
-          '/households/register-profile',
-          payload
+        setSession(res.token, res.user, null);
+        sessionStorage.setItem(
+          'octus_signup_user',
+          JSON.stringify({ name: name.trim(), email: identifier.trim() })
         );
-
-        setSession(res.token, res.user, res.household);
-        setPendingRedirect('/household');
+        setPendingRedirect('/register/onboarding');
       }
     } catch (err: unknown) {
       setLoadingActive(false);
@@ -298,7 +278,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ defaultTab = 'login' }) =>
                     required
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder={mode === 'login' ? 'resident@octus.demo' : 'resident@example.com'}
+                    placeholder={mode === 'login' ? 'you@example.com or +91...' : 'you@example.com'}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-white/10 bg-[#060E1D] text-slate-100 text-sm focus:outline-none focus:border-[#0070FF] transition-colors"
                   />
                 </div>

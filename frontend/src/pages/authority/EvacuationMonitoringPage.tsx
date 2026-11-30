@@ -3,13 +3,24 @@ import { Navigation, ShieldCheck } from 'lucide-react';
 import { api } from '../../services/api';
 import { Household } from '../../types';
 import { RiskBadge } from '../../components/RiskBadge';
+import { LoadingState } from '../../components/LoadingState';
 
 export const EvacuationMonitoringPage: React.FC = () => {
   const [households, setHouseholds] = useState<Household[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.get<{ households: Household[] }>('/authority/households').then((r) => setHouseholds(r.households)).catch(() => {});
+    setLoading(true);
+    api
+      .get<{ households: Household[] }>('/authority/households')
+      .then((r) => setHouseholds(r.households))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
+
+  if (loading) {
+    return <LoadingState message="Loading Evacuation Status Grid..." subtext="Syncing resident transit progress & shelter arrivals" />;
+  }
 
   return (
     <div className="space-y-6 animate-page-switch">

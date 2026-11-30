@@ -44,10 +44,33 @@ export interface GeographicalAssessment {
   assessedAt: string;
 }
 
+export interface EmergencyContact {
+  _id?: string;
+  name: string;
+  relationship: string;
+  phone: string;
+  email?: string;
+}
+
+export interface HouseDetails {
+  buildingAge: string;
+  totalFloors: number;
+  floorLevel: string;
+  structureType: string;
+  roofType: string;
+  otherFamiliesLiving: boolean;
+  otherFamiliesCount: number;
+  totalBuildingOccupants: number;
+  plinthLevel: string;
+  hasBasement: boolean;
+  hasBackupPowerAndWater: boolean;
+}
+
 export interface Household {
   _id: string;
   registrationId: string;
   headName: string;
+  headDob?: string;
   mobile: string;
   email?: string;
   address: {
@@ -73,6 +96,7 @@ export interface Household {
     uploadedAt?: string;
   };
   geographicalAssessment: GeographicalAssessment;
+  houseDetails?: HouseDetails;
   currentRiskStage: RiskStage;
   riskScore: number;
   evacuationStatus: EvacuationStatus;
@@ -88,6 +112,7 @@ export interface Household {
     lastCheckInAt: string;
     notes?: string;
   };
+  emergencyContacts?: EmergencyContact[];
 }
 
 export interface AlertItem {
@@ -148,6 +173,15 @@ export interface SosRequest {
   status: 'pending' | 'acknowledged' | 'assigned' | 'in_progress' | 'resolved';
   assignedTeam?: string;
   resolutionNotes?: string;
+  notifiedContacts?: Array<{
+    name: string;
+    relationship?: string;
+    phone: string;
+    channel?: string;
+    message?: string;
+    notifiedAt?: string;
+    status?: string;
+  }>;
   createdAt: string;
   updatedAt: string;
 }

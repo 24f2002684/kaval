@@ -3,23 +3,44 @@ import { ShieldCheck, CheckCircle2, Users, MessageSquare, Siren, Radio } from 'l
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { RiskBadge } from '../../components/RiskBadge';
-import { AlertItem, SmsMessage, SosRequest } from '../../types';
+import { LoadingState } from '../../components/LoadingState';
+import { AlertItem, Shelter, SmsMessage, SosRequest } from '../../types';
 
 export const SafetyMonitoringPage: React.FC = () => {
   const { household, refreshProfile } = useAuth();
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [sosList, setSosList] = useState<SosRequest[]>([]);
   const [smsList, setSmsList] = useState<SmsMessage[]>([]);
+  const [matchedShelterName, setMatchedShelterName] = useState<string>('');
+  const [shelterNeeded, setShelterNeeded] = useState<boolean>(false);
+  const [loading, setLoading] = useState(true);
   const [notes, setNotes] = useState('');
   const [checkingIn, setCheckingIn] = useState(false);
 
   useEffect(() => {
-    api.get<{ alerts: AlertItem[] }>('/alerts').then((r) => setAlerts(r.alerts)).catch(() => {});
-    api.get<{ requests: SosRequest[] }>('/sos').then((r) => setSosList(r.requests)).catch(() => {});
-    api.get<{ messages: SmsMessage[] }>('/sms/history').then((r) => setSmsList(r.messages)).catch(() => {});
+    setLoading(true);
+    Promise.all([
+      api.get<{ alerts: AlertItem[] }>('/alerts?activeOnly=true').then((r) => setAlerts(r.alerts)).catch(() => {}),
+      api.get<{ requests: SosRequest[] }>('/sos').then((r) => setSosList(r.requests)).catch(() => {}),
+      api.get<{ messages: SmsMessage[] }>('/sms/history').then((r) => setSmsList(r.messages)).catch(() => {}),
+      api
+        .get<{ shelterNeeded?: boolean; shelters?: Shelter[] }>('/shelters/suitable')
+        .then((r) => {
+          setShelterNeeded(Boolean(r.shelterNeeded));
+          setMatchedShelterName(r.shelters?.[0]?.name || '');
+        })
+        .catch(() => {}),
+    ]).finally(() => setLoading(false));
   }, []);
 
-  if (!household) return null;
+  if (!household || loading) {
+    return (
+      <LoadingState
+        message="Loading Safety & Check-In Telemetry..."
+        subtext="Syncing active alerts, SOS status & SMS history"
+      />
+    );
+  }
 
   const isAllClear = household.currentRiskStage === 'green' || household.safetyStatus?.allClear;
 
@@ -72,9 +93,12 @@ export const SafetyMonitoringPage: React.FC = () => {
           <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/70 to-transparent" />
           <div className="text-[11px] text-slate-400 uppercase tracking-wider">Assigned Safe Shelter</div>
           <div className="text-sm font-bold text-[#00E5D4] mt-2 truncate font-sans">
-            {typeof household.assignedShelterId === 'object' && household.assignedShelterId
-              ? household.assignedShelterId.name
-              : 'Velachery Govt Relief School'}
+            {!shelterNeeded && isAllClear
+              ? 'None Required (Safe)'
+              : matchedShelterName ||
+                (typeof household.assignedShelterId === 'object' && household.assignedShelterId
+                  ? household.assignedShelterId.name
+                  : `${household.address.locality} Relief Center`)}
           </div>
         </div>
         <div className="telemetry-card rounded-2xl p-5 shadow-glass-sm group">

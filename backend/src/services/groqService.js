@@ -22,24 +22,40 @@ async function callGroqWithFallback(payload) {
     return { ok: false, reason: 'NO_KEYS_CONFIGURED', data: null };
   }
 
+  const fallbackModels = ['llama-3.1-8b-instant', 'llama3-8b-8192', 'gemma2-9b-it'];
   let lastError = null;
   for (let i = 0; i < keys.length; i += 1) {
     const key = keys[i];
-    try {
-      const response = await axios.post(GROQ_ENDPOINT, payload, {
-        headers: {
-          Authorization: `Bearer ${key}`,
-          'Content-Type': 'application/json',
-        },
-        timeout: 20000,
-      });
-      const content = response.data?.choices?.[0]?.message?.content;
-      if (content) {
-        return { ok: true, keySlot: i + 1, data: content };
+    const modelsToTry =
+      payload.model && !payload.model.includes('llama-4-scout')
+        ? [payload.model, ...fallbackModels.filter((m) => m !== payload.model)]
+        : [payload.model];
+
+    for (const modelName of modelsToTry) {
+      try {
+        const response = await axios.post(
+          GROQ_ENDPOINT,
+          { ...payload, model: modelName },
+          {
+            headers: {
+              Authorization: `Bearer ${key}`,
+              'Content-Type': 'application/json',
+            },
+            timeout: 20000,
+          }
+        );
+        const content = response.data?.choices?.[0]?.message?.content;
+        if (content) {
+          return { ok: true, keySlot: i + 1, data: content };
+        }
+      } catch (err) {
+        lastError = err?.response?.data?.error?.message || err.message;
+        if (lastError && lastError.toLowerCase().includes('does not exist')) {
+          continue;
+        }
+        console.warn(`[Groq] Key slot ${i + 1} (${modelName}) failed: ${lastError}.`);
+        break;
       }
-    } catch (err) {
-      lastError = err?.response?.data?.error?.message || err.message;
-      console.warn(`[Groq] Key slot ${i + 1} failed: ${lastError}. Trying next key...`);
     }
   }
 
@@ -94,7 +110,7 @@ async function extractDocumentWithGroq({ base64Image, mimeType, fileName, rawHin
     });
   } else if (rawHintText) {
     groqResult = await callGroqWithFallback({
-      model: 'llama-3.3-70b-versatile',
+      model: 'llama-3.1-8b-instant',
       temperature: 0.1,
       messages: [
         { role: 'system', content: systemPrompt },
@@ -178,7 +194,7 @@ async function classifyHouseholdRiskWithGroq({ household, weather, flood, idrn, 
   };
 
   const groqResult = await callGroqWithFallback({
-    model: 'llama-3.3-70b-versatile',
+    model: 'llama-3.1-8b-instant',
     temperature: 0.2,
     messages: [
       {
@@ -322,7 +338,7 @@ async function answerSmsAssistantWithGroq({
   };
 
   const groqResult = await callGroqWithFallback({
-    model: 'llama-3.3-70b-versatile',
+    model: 'llama-3.1-8b-instant',
     temperature: 0.25,
     messages: [
       {

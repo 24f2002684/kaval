@@ -84,7 +84,8 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     layerGroupRef.current = group;
 
     const flyTimer = window.setTimeout(() => {
-      map.flyTo(center, zoom, { duration: 1.4, easeLinearity: 0.2 });
+      map.invalidateSize();
+      map.flyTo(center, zoom, { duration: 1.2, easeLinearity: 0.2 });
     }, 150);
 
     return () => {
@@ -161,7 +162,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
   }, [markers, polylines, circles]);
 
   return (
-    <div className="telemetry-card relative overflow-hidden rounded-2xl border border-sky-400/25 bg-[#060E1C] animate-map-reveal group shadow-glass-md">
+    <div className={`telemetry-card relative overflow-hidden rounded-2xl border border-sky-400/25 bg-[#060E1C] animate-map-reveal group shadow-glass-md ${heightClass === 'h-full' ? 'h-full' : ''}`}>
       {/* Top Specular Rim */}
       <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent z-[500]" />
 

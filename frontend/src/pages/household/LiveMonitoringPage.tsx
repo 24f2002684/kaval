@@ -68,13 +68,19 @@ export const LiveMonitoringPage: React.FC = () => {
   };
 
   if (!data) {
-    return <LoadingState message="Loading Live Flood & Cyclone Telemetry..." subtext="Fetching Open-Meteo weather, GloFAS river discharge & IDRN data" />;
+    return (
+      <LoadingState
+        variant="chart"
+        message="Loading Live Flood & Cyclone Telemetry..."
+        subtext="Fetching Open-Meteo weather, GloFAS river discharge & IDRN data"
+      />
+    );
   }
 
   const { weather, simulation, rainfallSeries, householdPrediction, updatedAt } = data;
 
   return (
-    <div className="space-y-6 animate-page-switch">
+    <div className="space-y-6 animate-page-switch stagger-enter">
       {/* Live Automated Telemetry & IDRN Feed Bar */}
       <div className="telemetry-card rounded-2xl p-5 shadow-glass-md flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Specular Top Rim */}

@@ -8,6 +8,7 @@ import { LoadingState } from '../../components/LoadingState';
 import { GeographicalAssessment, Shelter } from '../../types';
 
 interface GeoResponse {
+  household?: { coordinates: { lat: number; lng: number }; headName: string };
   assessment: GeographicalAssessment;
   surroundings: {
     rivers: Array<{ name: string; coords: [number, number][] }>;
@@ -32,12 +33,14 @@ export const GeographicalAssessmentPage: React.FC = () => {
   }
 
   const { assessment, surroundings, shelters } = data;
+  const houseLat = data.household?.coordinates?.lat ?? household.coordinates.lat;
+  const houseLng = data.household?.coordinates?.lng ?? household.coordinates.lng;
 
   const markers: MapMarker[] = [
     {
       id: 'house',
-      lat: household.coordinates.lat,
-      lng: household.coordinates.lng,
+      lat: houseLat,
+      lng: houseLng,
       title: `${household.headName}'s House`,
       subtitle: `Elevation: ${assessment.elevationMeters}m`,
       color: 'teal',
@@ -103,13 +106,13 @@ export const GeographicalAssessmentPage: React.FC = () => {
           </h3>
           <div className="flex flex-wrap gap-3 text-xs font-mono text-slate-300">
             <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#00E5D4]" /> Your Home</span>
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#38BDF8]" /> Adyar River</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#38BDF8]" /> {assessment.nearestRiver || 'Nearest Waterway'}</span>
             <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-orange-500" /> Storm Drain</span>
             <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400" /> Shelters</span>
           </div>
         </div>
         <LeafletMap
-          center={[household.coordinates.lat, household.coordinates.lng]}
+          center={[houseLat, houseLng]}
           zoom={14}
           heightClass="h-96"
           markers={markers}

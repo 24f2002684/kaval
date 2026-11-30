@@ -1,35 +1,51 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { CheckCircle2, AlertTriangle, ArrowLeft, Plus, Trash2, Cpu, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, ArrowLeft, Plus, Trash2, MapPin } from 'lucide-react';
 import { BrandLogo } from '../../components/BrandLogo';
 import { AuthLoadingOverlay } from '../../components/AuthLoadingOverlay';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { FamilyMember, Household, User } from '../../types';
+import { FamilyMember } from '../../types';
 
 export const VerifyExtractionPage: React.FC = () => {
   const navigate = useNavigate();
-  const { setSession } = useAuth();
+  const { user } = useAuth();
   const [cardNumber, setCardNumber] = useState('TN-CHN-0428-9914');
   const [headName, setHeadName] = useState('');
+  const [headDob, setHeadDob] = useState('');
+  const [mobile, setMobile] = useState('');
   const [addressText, setAddressText] = useState('');
+  const [locality, setLocality] = useState('');
+  const [city, setCity] = useState('');
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [provider, setProvider] = useState('');
   const [note, setNote] = useState('');
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [loadingActive, setLoadingActive] = useState(false);
 
   useEffect(() => {
     const rawOcr = sessionStorage.getItem('octus_ocr_result') || sessionStorage.getItem('kaval_ocr_result');
     const rawDraft = sessionStorage.getItem('octus_onboarding_draft') || sessionStorage.getItem('kaval_onboarding_draft');
+    const rawSignup = sessionStorage.getItem('octus_signup_user');
     const ocr = rawOcr ? JSON.parse(rawOcr) : null;
     const draft = rawDraft ? JSON.parse(rawDraft) : null;
+    const signup = rawSignup ? JSON.parse(rawSignup) : null;
+
+    setMobile(draft?.mobile || user?.mobile || '');
+    setHeadDob(draft?.headDob || '');
 
     if (ocr?.extracted) {
       setCardNumber(ocr.extracted.cardNumber || 'TN-CHN-0428-9914');
-      setHeadName(ocr.extracted.headName || draft?.headName || 'Meenakshi Sundaram');
-      setAddressText(ocr.extracted.addressText || '');
+      setHeadName(ocr.extracted.headName || draft?.headName || signup?.name || user?.name || '');
+      const extractedAddr = ocr.extracted.addressText || '';
+      setAddressText(extractedAddr);
+      const addrParts = extractedAddr
+        .split(',')
+        .map((s: string) => s.trim())
+        .filter(Boolean);
+      setLocality(draft?.address?.locality || addrParts[addrParts.length - 3] || addrParts[0] || '');
+      setCity(draft?.address?.city || addrParts[addrParts.length - 2] || '');
       setProvider(ocr.extracted.provider || 'local-ocr');
       setNote(ocr.extracted.note || '');
       setMembers(
@@ -43,56 +59,80 @@ export const VerifyExtractionPage: React.FC = () => {
         }))
       );
     } else if (draft) {
-      setHeadName(draft.headName);
+      setHeadName(draft.headName || '');
+      setLocality(draft.address?.locality || '');
+      setCity(draft.address?.city || '');
       setMembers(draft.members || []);
     }
   }, []);
 
-  const handleConfirm = async (e: React.FormEvent) => {
+  // Auto-geocode extracted locality & city so the map points accurately to the user's address
+  useEffect(() => {
+    if (!locality.trim() || !city.trim()) return;
+    const timer = window.setTimeout(async () => {
+      try {
+        const q = [locality, city].filter(Boolean).join(', ');
+        const res = await api.get<{ results: Array<{ lat: number; lng: number }> }>(
+          `/monitoring/geocode?q=${encodeURIComponent(q)}`
+        );
+        if (res.results?.[0]) {
+          setCoords({ lat: res.results[0].lat, lng: res.results[0].lng });
+        }
+      } catch {
+        // Backend will also geocode on final submit if needed
+      }
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [locality, city]);
+
+  const handleConfirm = (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
     setError('');
 
-    try {
-      const rawDraft = sessionStorage.getItem('octus_onboarding_draft') || sessionStorage.getItem('kaval_onboarding_draft');
-      const rawOcr = sessionStorage.getItem('octus_ocr_result') || sessionStorage.getItem('kaval_ocr_result');
-      const draft = rawDraft ? JSON.parse(rawDraft) : {};
-      const ocr = rawOcr ? JSON.parse(rawOcr) : {};
-
-      const payload = {
-        ...draft,
-        headName,
-        members,
-        registeredMemberCount: members.length,
-        currentOccupantCount: draft.currentOccupantCount ?? members.length,
-        documentInfo: {
-          documentType: 'Ration Card',
-          cardNumber,
-          fileName: ocr.fileName || 'ration_card.jpg',
-          fileType: ocr.fileType || 'image/jpeg',
-        },
-      };
-
-      setLoadingActive(true);
-      const res = await api.post<{ token: string; user: User; household: Household }>(
-        '/households/register-profile',
-        payload
-      );
-
-      setSession(res.token, res.user, res.household);
-      sessionStorage.setItem('octus_confirmed_household', JSON.stringify(res.household));
-      sessionStorage.setItem('kaval_confirmed_household', JSON.stringify(res.household));
-    } catch (err: unknown) {
-      setLoadingActive(false);
-      setError(err instanceof Error ? err.message : 'Failed to complete registration');
-    } finally {
-      setSubmitting(false);
+    if (!headName.trim() || !mobile.trim() || !locality.trim() || !city.trim()) {
+      setError('Head Name, Mobile Number, Locality, and City are required.');
+      return;
     }
+
+    const rawDraft = sessionStorage.getItem('octus_onboarding_draft') || sessionStorage.getItem('kaval_onboarding_draft');
+    const rawOcr = sessionStorage.getItem('octus_ocr_result') || sessionStorage.getItem('kaval_ocr_result');
+    const rawSignup = sessionStorage.getItem('octus_signup_user');
+    const draft = rawDraft ? JSON.parse(rawDraft) : {};
+    const ocr = rawOcr ? JSON.parse(rawOcr) : {};
+    const signup = rawSignup ? JSON.parse(rawSignup) : {};
+
+    const nextDraft = {
+      ...draft,
+      headName: headName.trim(),
+      headDob,
+      mobile: mobile.trim(),
+      email: draft.email || signup.email || user?.email || '',
+      address: {
+        ...(draft.address || {}),
+        locality: locality.trim(),
+        city: city.trim(),
+        district: (draft.address?.district || city).trim(),
+      },
+      coordinates: coords || draft.coordinates,
+      members,
+      registeredMemberCount: members.length,
+      currentOccupantCount: draft.currentOccupantCount ?? members.length,
+      documentInfo: {
+        documentType: 'Ration Card',
+        cardNumber,
+        fileName: ocr.fileName || 'ration_card.jpg',
+        fileType: ocr.fileType || 'image/jpeg',
+      },
+    };
+
+    sessionStorage.setItem('octus_onboarding_draft', JSON.stringify(nextDraft));
+    sessionStorage.setItem('kaval_onboarding_draft', JSON.stringify(nextDraft));
+    setLoadingActive(true);
   };
 
   const onLoadingComplete = () => {
     setLoadingActive(false);
-    navigate('/register/confirm');
+    navigate('/register/house-details');
   };
 
   return (
@@ -131,9 +171,9 @@ export const VerifyExtractionPage: React.FC = () => {
 
         <form onSubmit={handleConfirm} className="telemetry-card rounded-2xl p-6 sm:p-8 shadow-glass-md space-y-6 animate-page-switch">
           <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
-          <div className="grid sm:grid-cols-2 gap-4 font-mono text-xs">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
             <div>
-              <label className="block font-semibold text-slate-300 mb-1.5">Ration / Family Smart Card Number</label>
+              <label className="block font-semibold text-slate-300 mb-1.5">Ration / Smart Card No.</label>
               <input
                 value={cardNumber}
                 onChange={(e) => setCardNumber(e.target.value)}
@@ -149,16 +189,67 @@ export const VerifyExtractionPage: React.FC = () => {
                 className="w-full px-3.5 py-2.5 rounded-xl border border-sky-400/20 text-sm font-sans"
               />
             </div>
+            <div>
+              <label className="block font-semibold text-slate-300 mb-1.5">Head Date of Birth</label>
+              <input
+                type="date"
+                value={headDob}
+                onChange={(e) => setHeadDob(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-sky-400/20 text-sm font-sans"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-300 mb-1.5">Mobile Number *</label>
+              <input
+                required
+                value={mobile}
+                onChange={(e) => setMobile(e.target.value)}
+                placeholder="+91 98401 12233"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-sky-400/20 text-sm font-sans"
+              />
+            </div>
           </div>
 
           {addressText && (
             <div className="font-mono text-xs">
-              <label className="block font-semibold text-slate-300 mb-1.5">Raw Extracted Address String</label>
+              <label className="block font-semibold text-slate-300 mb-1.5">Extracted Address String</label>
               <input
                 value={addressText}
                 onChange={(e) => setAddressText(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-sky-400/20 text-sm font-sans"
               />
+            </div>
+          )}
+
+          <div className="grid sm:grid-cols-2 gap-4 font-mono text-xs">
+            <div>
+              <label className="block font-semibold text-slate-300 mb-1.5">Locality / Ward *</label>
+              <input
+                required
+                value={locality}
+                onChange={(e) => setLocality(e.target.value)}
+                placeholder="e.g. Velachery"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-sky-400/20 text-sm font-sans"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-300 mb-1.5">City *</label>
+              <input
+                required
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="e.g. Chennai"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-sky-400/20 text-sm font-sans"
+              />
+            </div>
+          </div>
+
+          {coords && (
+            <div className="flex items-center gap-2 text-xs font-mono text-[#00E5D4]">
+              <MapPin className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                Geocoded Location: {coords.lat.toFixed(4)}° N, {coords.lng.toFixed(4)}° E
+              </span>
             </div>
           )}
 
@@ -265,11 +356,10 @@ export const VerifyExtractionPage: React.FC = () => {
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="btn-telemetry px-7 py-3 rounded-xl bg-[#0070FF] hover:bg-[#0EA5E9] text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center gap-2 shadow-[0_0_20px_rgba(0,112,255,0.45)] disabled:opacity-60 cursor-pointer"
+              className="btn-telemetry px-7 py-3 rounded-xl bg-[#0070FF] hover:bg-[#0EA5E9] text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center gap-2 shadow-[0_0_20px_rgba(0,112,255,0.45)] cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>{submitting ? 'Registering...' : 'Confirm & Complete Registration'}</span>
+              <span>Next: House Details</span>
             </button>
           </div>
         </form>

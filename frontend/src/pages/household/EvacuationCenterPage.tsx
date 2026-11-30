@@ -5,20 +5,31 @@ import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { EvacuationStatus, Shelter } from '../../types';
 import { RiskBadge } from '../../components/RiskBadge';
+import { LoadingState } from '../../components/LoadingState';
 
 export const EvacuationCenterPage: React.FC = () => {
   const { household, refreshProfile } = useAuth();
   const [recommendedShelter, setRecommendedShelter] = useState<Shelter | null>(null);
+  const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
+    setLoading(true);
     api
       .get<{ shelters: Shelter[] }>('/shelters/suitable')
       .then((res) => setRecommendedShelter(res.shelters[0] || null))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, [household?._id]);
 
-  if (!household) return null;
+  if (!household || loading) {
+    return (
+      <LoadingState
+        message="Loading Evacuation & Shelter Match..."
+        subtext="Evaluating accessible shelters and member mobility priorities"
+      />
+    );
+  }
 
   const assistMembers = household.members.filter((m) => m.requiresAssistance || m.age >= 65 || m.age <= 6);
   const independentMembers = household.members.filter((m) => !assistMembers.includes(m));

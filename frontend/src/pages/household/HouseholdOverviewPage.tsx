@@ -32,8 +32,10 @@ const READINESS_ITEMS = [
 export const HouseholdOverviewPage: React.FC = () => {
   const { household, refreshProfile } = useAuth();
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [alertsLoading, setAlertsLoading] = useState(true);
   const [weather, setWeather] = useState<{ temperatureC: number; windSpeedKmh: number; precipitationMm: number } | null>(null);
   const [sim, setSim] = useState<SimulationState | null>(null);
+  const [liveLoading, setLiveLoading] = useState(true);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>(() => {
     try {
@@ -44,8 +46,15 @@ export const HouseholdOverviewPage: React.FC = () => {
   });
 
   useEffect(() => {
-    api.get<{ alerts: AlertItem[] }>('/alerts').then((r) => setAlerts(r.alerts)).catch(() => {});
+    setAlertsLoading(true);
+    api
+      .get<{ alerts: AlertItem[] }>('/alerts?activeOnly=true')
+      .then((r) => setAlerts(r.alerts))
+      .catch(() => {})
+      .finally(() => setAlertsLoading(false));
+
     if (household) {
+      setLiveLoading(true);
       api
         .get<{ weather: { temperatureC: number; windSpeedKmh: number; precipitationMm: number }; simulation: SimulationState }>(
           `/monitoring/live?lat=${household.coordinates.lat}&lng=${household.coordinates.lng}`
@@ -54,7 +63,8 @@ export const HouseholdOverviewPage: React.FC = () => {
           setWeather(r.weather);
           setSim(r.simulation);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => setLiveLoading(false));
     }
   }, [household?._id]);
 
@@ -137,9 +147,18 @@ export const HouseholdOverviewPage: React.FC = () => {
             </div>
           </div>
           <div className="text-3xl font-black font-mono text-white mt-2 tracking-tight">
-            {sim?.rainfallMmHr ?? weather?.precipitationMm ?? 0} <span className="text-xs font-normal text-[#00E5D4]">mm/hr</span>
+            {liveLoading ? (
+              <div className="h-8 w-24 rounded-lg bg-slate-800/80 animate-pulse" />
+            ) : (
+              <>
+                {sim?.rainfallMmHr ?? weather?.precipitationMm ?? 0}{' '}
+                <span className="text-xs font-normal text-[#00E5D4]">mm/hr</span>
+              </>
+            )}
           </div>
-          <div className="text-xs font-mono text-slate-400 mt-2">24h total: {sim?.accumulatedRainfallMm ?? 0} mm</div>
+          <div className="text-xs font-mono text-slate-400 mt-2">
+            {liveLoading ? 'Syncing Doppler feed...' : `24h total: ${sim?.accumulatedRainfallMm ?? 0} mm`}
+          </div>
         </div>
 
         <div className="telemetry-card rounded-2xl p-5 shadow-glass-sm group">
@@ -151,9 +170,18 @@ export const HouseholdOverviewPage: React.FC = () => {
             </div>
           </div>
           <div className="text-3xl font-black font-mono text-white mt-2 tracking-tight">
-            {sim?.windSpeedKmh ?? weather?.windSpeedKmh ?? 0} <span className="text-xs font-normal text-amber-400">km/h</span>
+            {liveLoading ? (
+              <div className="h-8 w-24 rounded-lg bg-slate-800/80 animate-pulse" />
+            ) : (
+              <>
+                {sim?.windSpeedKmh ?? weather?.windSpeedKmh ?? 0}{' '}
+                <span className="text-xs font-normal text-amber-400">km/h</span>
+              </>
+            )}
           </div>
-          <div className="text-xs font-mono text-slate-400 mt-2">Temp: {weather?.temperatureC ?? 28}°C</div>
+          <div className="text-xs font-mono text-slate-400 mt-2">
+            {liveLoading ? 'Syncing surface wind...' : `Temp: ${weather?.temperatureC ?? 28}°C`}
+          </div>
         </div>
 
         <div className="telemetry-card rounded-2xl p-5 shadow-glass-sm group">
@@ -171,78 +199,84 @@ export const HouseholdOverviewPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Interactive Quick Status & Readiness Checklist */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        <div className="telemetry-card rounded-2xl p-6 shadow-glass-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-sky-400/15 pb-2.5">
-            <h3 className="font-bold text-white text-sm flex items-center gap-2">
-              <Compass className="w-4 h-4 text-[#00E5D4]" />
-              <span>Quick Evacuation Status Check-In</span>
-            </h3>
-            <span className="text-xs font-mono text-slate-400">Tap to broadcast</span>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            {(
-              [
-                { id: 'not_needed', label: 'Safe at Home' },
-                { id: 'preparing', label: 'Preparing Bag' },
-                { id: 'evacuating', label: 'En Route to Shelter' },
-                { id: 'reached_shelter', label: 'Inside Shelter' },
-              ] as const
-            ).map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                disabled={updatingStatus}
-                onClick={() => quickUpdateStatus(st.id)}
-                className={`btn-telemetry py-3 px-3 rounded-xl text-xs font-mono font-semibold border transition-all cursor-pointer ${
-                  household.evacuationStatus === st.id
-                    ? 'bg-[#0070FF] text-white border-sky-400 shadow-[0_0_16px_rgba(0,112,255,0.4)] scale-[1.02]'
-                    : 'bg-[#060E1C] text-slate-300 border-sky-400/15 hover:border-sky-400/35 hover:bg-[#0c1a2e]'
-                }`}
-              >
-                {st.label}
-              </button>
-            ))}
-          </div>
-        </div>
+      {/* Dynamic Evacuation & Emergency Kit — only shown when risk stage warrants preparation or evacuation */}
+      {(household.currentRiskStage !== 'green' || household.evacuationStatus !== 'not_needed') && (
+        <div className="grid lg:grid-cols-2 gap-6">
+          {(household.currentRiskStage === 'orange' ||
+            household.currentRiskStage === 'red' ||
+            household.evacuationStatus !== 'not_needed') && (
+            <div className="telemetry-card rounded-2xl p-6 shadow-glass-sm space-y-4">
+              <div className="flex items-center justify-between border-b border-sky-400/15 pb-2.5">
+                <h3 className="font-bold text-white text-sm flex items-center gap-2">
+                  <Compass className="w-4 h-4 text-[#00E5D4]" />
+                  <span>Quick Evacuation Status Check-In</span>
+                </h3>
+                <span className="text-xs font-mono text-slate-400">Tap to broadcast</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {(
+                  [
+                    { id: 'not_needed', label: 'Safe at Home' },
+                    { id: 'preparing', label: 'Preparing Bag' },
+                    { id: 'evacuating', label: 'En Route to Shelter' },
+                    { id: 'reached_shelter', label: 'Inside Shelter' },
+                  ] as const
+                ).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    disabled={updatingStatus}
+                    onClick={() => quickUpdateStatus(st.id)}
+                    className={`btn-telemetry py-3 px-3 rounded-xl text-xs font-mono font-semibold border transition-all cursor-pointer ${
+                      household.evacuationStatus === st.id
+                        ? 'bg-[#0070FF] text-white border-sky-400 shadow-[0_0_16px_rgba(0,112,255,0.4)] scale-[1.02]'
+                        : 'bg-[#060E1C] text-slate-300 border-sky-400/15 hover:border-sky-400/35 hover:bg-[#0c1a2e]'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
-        <div className="telemetry-card rounded-2xl p-6 shadow-glass-sm space-y-3">
-          <div className="flex items-center justify-between border-b border-sky-400/15 pb-2.5">
-            <h3 className="font-bold text-white text-sm flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Family Emergency Grab-Bag Kit</span>
-            </h3>
-            <span className="text-xs font-mono font-semibold text-[#00E5D4]">
-              {readyCount} / {READINESS_ITEMS.length} packed
-            </span>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-2.5">
-            {READINESS_ITEMS.map((item) => {
-              const checked = Boolean(checkedItems[item.id]);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => toggleCheck(item.id)}
-                  className={`btn-telemetry p-3 rounded-xl border text-left text-xs flex items-center gap-2.5 transition-all cursor-pointer ${
-                    checked
-                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.15)]'
-                      : 'bg-[#060E1C] border-sky-400/15 text-slate-300 hover:border-sky-400/30 hover:bg-[#0c1a2e]'
-                  }`}
-                >
-                  {checked ? (
-                    <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0" />
-                  ) : (
-                    <Square className="w-4 h-4 text-slate-500 shrink-0" />
-                  )}
-                  <span className={checked ? 'line-through opacity-75' : 'font-medium'}>{item.label}</span>
-                </button>
-              );
-            })}
+          <div className="telemetry-card rounded-2xl p-6 shadow-glass-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-sky-400/15 pb-2.5">
+              <h3 className="font-bold text-white text-sm flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span>Family Emergency Grab-Bag Kit</span>
+              </h3>
+              <span className="text-xs font-mono font-semibold text-[#00E5D4]">
+                {readyCount} / {READINESS_ITEMS.length} packed
+              </span>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-2.5">
+              {READINESS_ITEMS.map((item) => {
+                const checked = Boolean(checkedItems[item.id]);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => toggleCheck(item.id)}
+                    className={`btn-telemetry p-3 rounded-xl border text-left text-xs flex items-center gap-2.5 transition-all cursor-pointer ${
+                      checked
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.15)]'
+                        : 'bg-[#060E1C] border-sky-400/15 text-slate-300 hover:border-sky-400/30 hover:bg-[#0c1a2e]'
+                    }`}
+                  >
+                    {checked ? (
+                      <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0" />
+                    ) : (
+                      <Square className="w-4 h-4 text-slate-500 shrink-0" />
+                    )}
+                    <span className={checked ? 'line-through opacity-75' : 'font-medium'}>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Active Alert & Geographical Summary */}
       <div className="grid lg:grid-cols-2 gap-6">
@@ -255,8 +289,22 @@ export const HouseholdOverviewPage: React.FC = () => {
               </h3>
               {latestAlert && <RiskBadge stage={latestAlert.stage} compact />}
             </div>
-            {latestAlert ? (
-              <div className="mt-3.5 space-y-2.5">
+            {alertsLoading ? (
+              <div className="mt-4 space-y-3 animate-fade-slide">
+                <div className="h-4 w-48 rounded-md bg-slate-800/90 animate-pulse" />
+                <div className="space-y-1.5">
+                  <div className="h-3 w-full rounded bg-slate-800/70 animate-pulse" />
+                  <div className="h-3 w-5/6 rounded bg-slate-800/60 animate-pulse" />
+                </div>
+                <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/15 space-y-2">
+                  <div className="h-3 w-3/4 rounded bg-sky-500/20 animate-pulse" />
+                  <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                    <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-[#0070FF] via-[#00E5D4] to-[#0EA5E9] animate-shimmer-bar" />
+                  </div>
+                </div>
+              </div>
+            ) : latestAlert ? (
+              <div className="mt-3.5 space-y-2.5 animate-fade-slide">
                 <div className="font-bold text-sm text-white">{latestAlert.title}</div>
                 <p className="text-xs text-slate-300 leading-relaxed font-mono">{latestAlert.whyReceiving}</p>
                 <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/20 text-xs text-slate-200">

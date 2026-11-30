@@ -27,6 +27,7 @@ const householdSchema = new mongoose.Schema(
     registrationId: { type: String, required: true, unique: true },
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     headName: { type: String, required: true, trim: true },
+    headDob: { type: String, default: '' },
     mobile: { type: String, required: true, trim: true },
     email: { type: String, default: '', trim: true },
     address: {
@@ -73,6 +74,19 @@ const householdSchema = new mongoose.Schema(
       riskSummary: { type: String, default: '' },
       assessedAt: { type: Date, default: Date.now },
     },
+    houseDetails: {
+      buildingAge: { type: String, default: '5-15 years' },
+      totalFloors: { type: Number, default: 2 },
+      floorLevel: { type: String, default: 'Ground Floor' },
+      structureType: { type: String, default: 'Reinforced Concrete (RCC)' },
+      roofType: { type: String, default: 'Concrete Slab' },
+      otherFamiliesLiving: { type: Boolean, default: false },
+      otherFamiliesCount: { type: Number, default: 0 },
+      totalBuildingOccupants: { type: Number, default: 0 },
+      plinthLevel: { type: String, default: 'Level with street' },
+      hasBasement: { type: Boolean, default: false },
+      hasBackupPowerAndWater: { type: Boolean, default: false },
+    },
     currentRiskStage: {
       type: String,
       enum: ['green', 'yellow', 'orange', 'red'],
@@ -99,6 +113,17 @@ const householdSchema = new mongoose.Schema(
       allClear: { type: Boolean, default: false },
       lastCheckInAt: { type: Date, default: Date.now },
       notes: { type: String, default: '' },
+    },
+    emergencyContacts: {
+      type: [
+        {
+          name: { type: String, required: true, trim: true },
+          relationship: { type: String, default: 'Relative', trim: true },
+          phone: { type: String, required: true, trim: true },
+          email: { type: String, default: '', trim: true },
+        },
+      ],
+      default: [],
     },
   },
   { timestamps: true }

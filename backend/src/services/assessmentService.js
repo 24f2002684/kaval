@@ -33,9 +33,18 @@ function buildGeographicalAssessment(household, liveGeo = {}) {
       ? liveGeo.nearbyRoads
       : [`${locality} Main Arterial Road`, `${city} Bypass Causeway`, 'Elevated Link Road'];
 
+  const hd = household.houseDetails || {};
+  const floorLevel = hd.floorLevel || household.geographicalAssessment?.floorLevel || 'Ground Floor';
+  const structureType = hd.structureType || household.geographicalAssessment?.buildingType || 'Reinforced Concrete (RCC)';
+  const buildingAge = hd.buildingAge || '5-15 years';
+  const plinthNote = hd.plinthLevel ? ` Plinth is ${hd.plinthLevel.toLowerCase()}.` : '';
+  const sharedNote = hd.otherFamiliesLiving
+    ? ` Building is shared with ${hd.otherFamiliesCount || 1} other family(s), requiring coordinated stairwell evacuation.`
+    : '';
+
   const riskSummary = isLowLying
-    ? `Your house in ${locality}, ${city} is situated at ${elevationMeters}m elevation (low-lying terrain). A stormwater drainage network is located ~${drainageDistanceMeters}m away near ${nearestRiver}, making surface water accumulation possible during heavy rainfall.`
-    : `Your house in ${locality}, ${city} sits on moderately elevated terrain (${elevationMeters}m elevation). While direct river overflow risk is lower, nearby approach roads and drainage channels (~${drainageDistanceMeters}m away) can still experience localized waterlogging during extreme storms.`;
+    ? `Your ${buildingAge} ${structureType} home (${floorLevel}) in ${locality}, ${city} sits at ${elevationMeters}m elevation near ${nearestRiver} (~${drainageDistanceMeters}m from storm drain).${plinthNote}${sharedNote}`
+    : `Your ${buildingAge} ${structureType} home (${floorLevel}) in ${locality}, ${city} sits on moderately elevated terrain (${elevationMeters}m).${plinthNote}${sharedNote} Nearby drainage (~${drainageDistanceMeters}m) can still flood approach roads during extreme rain.`;
 
   return {
     elevationMeters,
@@ -46,14 +55,42 @@ function buildGeographicalAssessment(household, liveGeo = {}) {
     drainageNetwork: `${locality} Main Stormwater Drain`,
     drainageDistanceMeters,
     nearbyRoadsAndBridges: nearbyRoads,
-    buildingType: household.geographicalAssessment?.buildingType || 'Reinforced Concrete (Ground + 1)',
-    floorLevel: household.geographicalAssessment?.floorLevel || 'Ground Floor',
+    buildingType: structureType,
+    floorLevel,
     historicalFloodExposure: isLowLying
       ? 'Moderate-to-High (low-lying drainage basin)'
       : 'Low-to-Moderate (approach road disruption during extreme rain)',
     riskSummary,
     assessedAt: new Date(),
   };
+}
+
+function computeStructuralRiskScore(household, geo) {
+  let score = geo.isLowLying ? 48 : 24;
+  const hd = household.houseDetails || {};
+
+  if (hd.floorLevel === 'Basement / Semi-Basement') score += 22;
+  else if (hd.floorLevel === 'Ground Floor') score += 14;
+  else if (hd.floorLevel === '1st Floor') score += 4;
+
+  if (hd.plinthLevel === 'Below street level') score += 14;
+  else if (hd.plinthLevel === 'Level with street') score += 7;
+
+  if (hd.hasBasement) score += 6;
+  if (hd.buildingAge === '30+ years') score += 10;
+  else if (hd.buildingAge === '15-30 years') score += 5;
+
+  if (hd.structureType === 'Timber / Metal Sheet / Semi-Permanent') score += 16;
+  else if (hd.structureType === 'Load-Bearing Masonry') score += 8;
+
+  if (hd.otherFamiliesLiving) score += 5;
+
+  const vulnerableCount = (household.members || []).filter((m) => m.requiresAssistance || m.age >= 65 || m.age <= 5).length;
+  score += Math.min(14, vulnerableCount * 5);
+
+  score = Math.max(12, Math.min(96, score));
+  const stage = score >= 78 ? 'red' : score >= 58 ? 'orange' : score >= 36 ? 'yellow' : 'green';
+  return { score, stage };
 }
 
 async function getHistoricalDisasters(household) {
@@ -116,32 +153,37 @@ async function getHistoricalDisasters(household) {
       .map((y) => {
         const peakRain = Math.round(y.peakRainfallMm);
         const maxWind = Math.round(y.maxWindKmh);
-        const isWindDominant = maxWind >= 60 && peakRain < 60;
-        const type = isWindDominant ? 'cyclone' : 'flood';
 
-        let severity = 'Low';
-        if (peakRain >= 95 || maxWind >= 75) severity = 'Severe';
-        else if (peakRain >= 60 || maxWind >= 55) severity = 'High';
-        else if (peakRain >= 35 || maxWind >= 40) severity = 'Moderate';
+        // IMD-aligned thresholds: normal seasonal rain (< 64.5 mm/day) is NOT a flood or cyclone
+        const isCyclone = maxWind >= 62;
+        const isFlood = peakRain >= 115.6 || (isLowLying && peakRain >= 85);
+        const isHeavyRainWatch = !isFlood && peakRain >= 64.5;
+
+        const type = isCyclone ? 'cyclone' : isFlood ? 'flood' : 'normal';
+
+        let severity = 'None';
+        if (peakRain >= 150 || maxWind >= 88) severity = 'Severe';
+        else if (isFlood || isCyclone) severity = 'High';
+        else if (isHeavyRainWatch || maxWind >= 48) severity = 'Moderate';
 
         const monthName = new Date(y.peakDate).toLocaleString('en-US', { month: 'long' });
         const eventName =
-          severity === 'Severe'
-            ? `${monthName} Extreme Monsoon Surge`
-            : severity === 'High'
-              ? `${monthName} Heavy Cloudburst & Squall`
-              : severity === 'Moderate'
-                ? `${monthName} Monsoon Depression`
-                : `${monthName} Seasonal Rain Peak`;
+          type === 'cyclone'
+            ? `${monthName} Cyclonic Wind Event`
+            : type === 'flood'
+              ? `${monthName} Heavy Flood Event`
+              : isHeavyRainWatch
+                ? `${monthName} Heavy Rain Day (No Flood)`
+                : `Normal Monsoon Season — No Disaster`;
 
         const localImpact =
-          severity === 'Severe'
-            ? `Peak ${peakRain} mm/day rainfall recorded on ${y.peakDate} (${y.heavyRainDays} heavy rain days) near ${locality}, ${city}; high risk of street and low-lying inundation.`
-            : severity === 'High'
-              ? `Peak ${peakRain} mm/day rainfall and ${maxWind} km/h winds on ${y.peakDate} in ${locality}; drainage capacity strained on low-lying lanes.`
-              : severity === 'Moderate'
-                ? `Peak ${peakRain} mm/day rainfall on ${y.peakDate} across ${locality}; temporary waterlogging at junctions.`
-                : `Peak ${peakRain} mm/day rainfall on ${y.peakDate}; drains in ${locality} held capacity.`;
+          type === 'cyclone'
+            ? `Peak winds reached ${maxWind} km/h with ${peakRain} mm/day rain on ${y.peakDate} in ${locality}, ${city}.`
+            : type === 'flood'
+              ? `Peak ${peakRain} mm/day rainfall recorded on ${y.peakDate} (${y.heavyRainDays} heavy rain days) near ${locality}, ${city}; localized flooding risk.`
+              : isHeavyRainWatch
+                ? `Peak ${peakRain} mm/day rainfall on ${y.peakDate} in ${locality}, ${city}; heavy rain but no flood disaster recorded.`
+                : `No flood or cyclone disaster recorded. Highest single-day rain was ${peakRain} mm on ${y.peakDate} (${maxWind} km/h wind), well within normal capacity.`;
 
         return {
           year: y.year,
@@ -151,16 +193,23 @@ async function getHistoricalDisasters(household) {
           peakRainfallMm: peakRain,
           maxWindKmh: maxWind,
           localImpact,
+          householdExposed: isFlood || isCyclone,
         };
       });
 
     const householdExposedYears = events
-      .filter((e) => e.severity === 'Severe' || (isLowLying && e.severity === 'High'))
+      .filter((e) => e.householdExposed && (e.severity === 'Severe' || (isLowLying && e.severity === 'High')))
       .map((e) => e.year);
+
+    const disasterCount = events.filter((e) => e.type === 'flood' || e.type === 'cyclone').length;
+    const note =
+      disasterCount === 0
+        ? `No flood or cyclone disasters recorded for ${locality}, ${city} (${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E) across the 10-year Open-Meteo ERA5 archive.`
+        : `Live 10-year historical weather archive (Open-Meteo ERA5) for ${locality}, ${city} (${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E): ${disasterCount} significant event(s) detected.`;
 
     return {
       source: 'open-meteo-historical-archive',
-      note: `Live 10-year historical weather archive (Open-Meteo ERA5) for ${locality}, ${city} (${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E).`,
+      note,
       householdExposedYears,
       events,
     };
@@ -307,6 +356,7 @@ function buildEvacuationDirections(household, shelter) {
 
 module.exports = {
   buildGeographicalAssessment,
+  computeStructuralRiskScore,
   getHistoricalDisasters,
   rankSheltersForHousehold,
   buildEvacuationDirections,

@@ -78,7 +78,7 @@ export const DocumentUploadPage: React.FC = () => {
     <div className="min-h-screen bg-[#040914] bg-telemetry-grid bg-radial-telemetry py-10 px-4 sm:px-6 lg:px-8 selection:bg-[#0070FF] selection:text-white">
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
-          <Link to="/register" className="transition-transform hover:scale-105 duration-200">
+          <Link to="/register/onboarding" className="transition-transform hover:scale-105 duration-200">
             <BrandLogo subtitle="Document OCR" size="sm" />
           </Link>
           <span className="font-mono text-xs font-bold px-3 py-1 rounded-full bg-[#0070FF]/15 text-[#38BDF8] border border-sky-400/30">
@@ -177,7 +177,7 @@ export const DocumentUploadPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <button
               type="button"
-              onClick={() => navigate('/register')}
+              onClick={() => navigate('/register/onboarding')}
               className="btn-telemetry px-4 py-2.5 rounded-xl border border-sky-400/20 text-slate-300 text-xs font-mono font-semibold flex items-center gap-1.5 hover:bg-[#060E1C] cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />

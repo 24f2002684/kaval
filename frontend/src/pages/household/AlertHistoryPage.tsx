@@ -2,19 +2,36 @@
 import { api } from '../../services/api';
 import { AlertItem, RiskStage } from '../../types';
 import { RiskBadge } from '../../components/RiskBadge';
+import { LoadingState } from '../../components/LoadingState';
 
 export const AlertHistoryPage: React.FC = () => {
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [stageFilter, setStageFilter] = useState<'all' | RiskStage>('all');
 
   useEffect(() => {
-    api.get<{ alerts: AlertItem[] }>('/alerts').then((r) => setAlerts(r.alerts)).catch(() => {});
+    setLoading(true);
+    api
+      .get<{ alerts: AlertItem[] }>('/alerts')
+      .then((r) => setAlerts(r.alerts))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
+
+  if (loading) {
+    return (
+      <LoadingState
+        variant="alerts"
+        message="Loading Alert Advisory Archive..."
+        subtext="Retrieving immutable chronological warning & telemetry timeline"
+      />
+    );
+  }
 
   const filtered = stageFilter === 'all' ? alerts : alerts.filter((a) => a.stage === stageFilter);
 
   return (
-    <div className="space-y-6 animate-page-switch">
+    <div className="space-y-6 animate-page-switch stagger-enter">
       <div className="telemetry-card rounded-2xl p-6 shadow-glass-md flex flex-wrap items-center justify-between gap-4">
         <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/80 to-transparent" />
         <div>

@@ -3,14 +3,25 @@ import { Search, Users, ShieldCheck } from 'lucide-react';
 import { api } from '../../services/api';
 import { Household } from '../../types';
 import { RiskBadge } from '../../components/RiskBadge';
+import { LoadingState } from '../../components/LoadingState';
 
 export const RegisteredHouseholdsPage: React.FC = () => {
   const [households, setHouseholds] = useState<Household[]>([]);
+  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
 
   useEffect(() => {
-    api.get<{ households: Household[] }>('/authority/households').then((r) => setHouseholds(r.households)).catch(() => {});
+    setLoading(true);
+    api
+      .get<{ households: Household[] }>('/authority/households')
+      .then((r) => setHouseholds(r.households))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
+
+  if (loading) {
+    return <LoadingState message="Loading Registered Households..." subtext="Fetching census directory & mobility profiles" />;
+  }
 
   const filtered = households.filter(
     (h) =>

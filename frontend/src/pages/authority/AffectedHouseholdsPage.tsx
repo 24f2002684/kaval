@@ -3,16 +3,24 @@ import { AlertTriangle, MapPin, Users, ShieldAlert } from 'lucide-react';
 import { api } from '../../services/api';
 import { Household } from '../../types';
 import { RiskBadge } from '../../components/RiskBadge';
+import { LoadingState } from '../../components/LoadingState';
 
 export const AffectedHouseholdsPage: React.FC = () => {
   const [households, setHouseholds] = useState<Household[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setLoading(true);
     api
       .get<{ households: Household[] }>('/authority/households')
       .then((r) => setHouseholds(r.households.filter((h) => h.currentRiskStage !== 'green')))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
+
+  if (loading) {
+    return <LoadingState message="Loading Affected Households..." subtext="Filtering dwellings in Yellow, Orange, and Red stages" />;
+  }
 
   return (
     <div className="space-y-6 animate-page-switch">

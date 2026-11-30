@@ -3,14 +3,25 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Siren, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { api } from '../../services/api';
 import { SosRequest } from '../../types';
+import { LoadingState } from '../../components/LoadingState';
 
 export const SosManagementPage: React.FC = () => {
   const [requests, setRequests] = useState<SosRequest[]>([]);
+  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('all');
 
   useEffect(() => {
-    api.get<{ requests: SosRequest[] }>('/sos').then((r) => setRequests(r.requests)).catch(() => {});
+    setLoading(true);
+    api
+      .get<{ requests: SosRequest[] }>('/sos')
+      .then((r) => setRequests(r.requests))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
+
+  if (loading) {
+    return <LoadingState variant="alerts" message="Loading SOS Dispatch Queue..." subtext="Retrieving active distress beacons & rescue assignments" />;
+  }
 
   const filtered = statusFilter === 'all' ? requests : requests.filter((r) => r.status === statusFilter);
 

@@ -10,15 +10,48 @@ const {
   fetchIdrnDistrictData,
   evaluateLiveHouseholdRisk,
 } = require('../services/idrnService');
+const { evaluateAndAutoAlert } = require('./monitoring');
 
 const router = express.Router();
 
-// GET /api/alerts — Fetch personalized + regional alerts
+// GET /api/alerts — Fetch personalized + regional alerts (auto-evaluates real-time data if stale)
 router.get('/', requireAuth, async (req, res) => {
   try {
+    if (req.user.role !== 'authority' && req.user.householdId) {
+      const household = await Household.findById(req.user.householdId);
+      if (household) {
+        const latest = await Alert.findOne({ householdId: household._id }).sort({ issuedAt: -1 });
+        const ageMs = latest ? Date.now() - new Date(latest.issuedAt).getTime() : Infinity;
+        if (!latest || latest.isSimulatedDemo || ageMs > 15 * 60 * 1000) {
+          try {
+            await evaluateAndAutoAlert(household, { autoCreateAlert: true });
+          } catch {
+            // Continue returning existing alerts if live fetch fails
+          }
+        }
+        // Self-heal: remove redundant initial assessment alerts if a live alert was issued right after, and ensure only the latest alert is active
+        const newest = await Alert.findOne({ householdId: household._id }).sort({ issuedAt: -1 });
+        if (newest) {
+          await Alert.deleteMany({
+            householdId: household._id,
+            _id: { $ne: newest._id },
+            title: { $regex: /Initial (Structural & )?Geographical Risk Assessment Completed/i },
+          });
+          await Alert.updateMany(
+            { householdId: household._id, status: 'active', _id: { $ne: newest._id } },
+            { $set: { status: 'resolved' } }
+          );
+        }
+      }
+    }
+
     const filter = req.user.role === 'authority'
       ? {}
       : { $or: [{ householdId: req.user.householdId }, { householdId: null }] };
+
+    if (req.query.activeOnly === 'true') {
+      filter.status = 'active';
+    }
 
     const alerts = await Alert.find(filter).sort({ issuedAt: -1 }).limit(50);
     return res.json({ alerts });
@@ -83,6 +116,11 @@ router.post('/generate', requireAuth, async (req, res) => {
     if (!household.safetyStatus) household.safetyStatus = {};
     household.safetyStatus.allClear = household.currentRiskStage === 'green';
     await household.save();
+
+    await Alert.updateMany(
+      { householdId: household._id, status: 'active' },
+      { $set: { status: 'resolved' } }
+    );
 
     const alert = await Alert.create({
       householdId: household._id,

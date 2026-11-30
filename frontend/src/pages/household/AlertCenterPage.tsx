@@ -1,16 +1,22 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, RefreshCw, CheckCircle2, ArrowRight, Info, ShieldAlert } from 'lucide-react';
+import { RefreshCw, CheckCircle2, ArrowRight, Info } from 'lucide-react';
 import { api } from '../../services/api';
 import { AlertItem } from '../../types';
 import { RiskBadge } from '../../components/RiskBadge';
+import { LoadingState } from '../../components/LoadingState';
 
 export const AlertCenterPage: React.FC = () => {
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
 
   const loadAlerts = () => {
-    api.get<{ alerts: AlertItem[] }>('/alerts').then((r) => setAlerts(r.alerts)).catch(() => {});
+    return api
+      .get<{ alerts: AlertItem[] }>('/alerts?activeOnly=true')
+      .then((r) => setAlerts(r.alerts))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
@@ -32,8 +38,18 @@ export const AlertCenterPage: React.FC = () => {
     loadAlerts();
   };
 
+  if (loading) {
+    return (
+      <LoadingState
+        variant="alerts"
+        message="Synchronizing Live Alert Feed..."
+        subtext="Evaluating real-time Open-Meteo rainfall, GloFAS river discharge & structural risk"
+      />
+    );
+  }
+
   return (
-    <div className="space-y-6 animate-page-switch">
+    <div className="space-y-6 animate-page-switch stagger-enter">
       {/* Header Controller Bar */}
       <div className="telemetry-card rounded-2xl p-6 shadow-glass-md flex flex-wrap items-center justify-between gap-4">
         <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />

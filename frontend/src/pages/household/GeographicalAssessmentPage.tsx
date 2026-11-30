@@ -25,7 +25,7 @@ export const GeographicalAssessmentPage: React.FC = () => {
   useEffect(() => {
     if (!household) return;
     api.get<GeoResponse>(`/households/${household._id}/geographical-assessment`).then(setData).catch(() => {});
-  }, [household?._id]);
+  }, [household?._id, household?.coordinates?.lat, household?.coordinates?.lng]);
 
   if (!household || !data) {
     return <LoadingState message="Analyzing Geographical Terrain..." subtext="Mapping nearby rivers, drainage networks, and elevation" />;

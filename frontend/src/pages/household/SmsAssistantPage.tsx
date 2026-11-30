@@ -1,5 +1,5 @@
-﻿import React, { useEffect, useState } from 'react';
-import { Send, Smartphone, Radio, MessageSquare, CheckCircle2 } from 'lucide-react';
+﻿import React, { useEffect, useRef, useState } from 'react';
+import { Send, Smartphone, Radio, Loader2 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { SmsMessage } from '../../types';
@@ -17,6 +17,8 @@ export const SmsAssistantPage: React.FC = () => {
   const [messages, setMessages] = useState<SmsMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [waitPhase, setWaitPhase] = useState(0);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const loadHistory = () => {
     api.get<{ messages: SmsMessage[] }>('/sms/history').then((r) => setMessages(r.messages)).catch(() => {});
@@ -26,13 +28,56 @@ export const SmsAssistantPage: React.FC = () => {
     loadHistory();
   }, []);
 
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, sending]);
+
+  useEffect(() => {
+    if (!sending) {
+      setWaitPhase(0);
+      return;
+    }
+    const timer = window.setTimeout(() => setWaitPhase(1), 1100);
+    return () => window.clearTimeout(timer);
+  }, [sending]);
+
   const sendSms = async (text: string) => {
-    if (!text.trim() || sending) return;
+    const cleanText = text.trim();
+    if (!cleanText || sending) return;
+
+    const tempId = `temp-${Date.now()}`;
+    const optimisticUserMsg: SmsMessage = {
+      _id: tempId,
+      mobile: household?.mobile || '+919840112233',
+      sender: 'user',
+      text: cleanText,
+      isSimulated: false,
+      createdAt: new Date().toISOString(),
+    };
+
+    setMessages((prev) => [...prev, optimisticUserMsg]);
     setSending(true);
     setInput('');
+
     try {
-      const res = await api.post<{ userMessage: SmsMessage; systemMessage: SmsMessage }>('/sms/send', { text });
-      setMessages((prev) => [...prev, res.userMessage, res.systemMessage]);
+      const res = await api.post<{ userMessage: SmsMessage; systemMessage: SmsMessage }>('/sms/send', { text: cleanText });
+      setMessages((prev) => [
+        ...prev.filter((m) => m._id !== tempId),
+        res.userMessage,
+        res.systemMessage,
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          _id: `err-${Date.now()}`,
+          mobile: household?.mobile || '+919840112233',
+          sender: 'system',
+          text: 'Network delay reaching OCTUS SMS Gateway. Please try again.',
+          isSimulated: false,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
     } finally {
       setSending(false);
     }
@@ -46,14 +91,14 @@ export const SmsAssistantPage: React.FC = () => {
           <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
           <div className="flex items-center gap-2 text-white font-bold">
             <Radio className="w-5 h-5 text-[#00E5D4]" />
-            <span>Independent SMS Channel (Simulated)</span>
+            <span>Independent SMS Channel</span>
           </div>
           <p className="text-xs font-mono text-slate-300 leading-relaxed">
-            This interface demonstrates OCTUS&apos;s basic text-message assistant for residents without mobile data access. Cellular SMS operates via standard tower signalling.
+            This interface demonstrates OCTUS&apos;s basic text-message assistant for residents without mobile data access. Groq reasons over live weather, river discharge, and IDRN surroundings.
           </p>
           <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/20 text-xs font-mono">
             <div>Registered Mobile: <strong className="text-white">{household?.mobile || '+919840112233'}</strong></div>
-            <div className="text-sky-300 mt-1">Shortcode: 56070-OCTUS (Prototype Engine)</div>
+            <div className="text-sky-300 mt-1">Shortcode: 56070-OCTUS (Live AI Gateway)</div>
           </div>
         </div>
 
@@ -68,7 +113,7 @@ export const SmsAssistantPage: React.FC = () => {
                 key={q}
                 onClick={() => sendSms(q)}
                 disabled={sending}
-                className="btn-telemetry w-full text-left px-3.5 py-2.5 rounded-xl border border-sky-400/15 bg-[#060E1C] hover:border-sky-400/40 hover:bg-[#0c1a2e] text-xs font-mono text-white transition-all cursor-pointer"
+                className="btn-telemetry w-full text-left px-3.5 py-2.5 rounded-xl border border-sky-400/15 bg-[#060E1C] hover:border-sky-400/40 hover:bg-[#0c1a2e] text-xs font-mono text-white transition-all cursor-pointer disabled:opacity-50"
               >
                 {q}
               </button>
@@ -85,12 +130,14 @@ export const SmsAssistantPage: React.FC = () => {
             <Smartphone className="w-5 h-5 text-sky-400" />
             <div>
               <div className="text-sm font-bold font-mono">OCTUS SMS Gateway (56070)</div>
-              <div className="text-[11px] font-mono text-slate-400">Plain-text cellular messaging stream</div>
+              <div className="text-[11px] font-mono text-slate-400">
+                {sending ? 'Waiting for OCTUS AI response...' : 'Plain-text cellular messaging stream'}
+              </div>
             </div>
           </div>
           <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span>SMS Online</span>
+            <span className={`w-1.5 h-1.5 rounded-full ${sending ? 'bg-amber-400 animate-ping' : 'bg-emerald-400 animate-pulse'}`} />
+            <span>{sending ? 'Processing...' : 'SMS Online'}</span>
           </span>
         </div>
 
@@ -111,6 +158,32 @@ export const SmsAssistantPage: React.FC = () => {
               </div>
             </div>
           ))}
+
+          {/* Waiting for response / Typing indicator */}
+          {sending && (
+            <div className="flex justify-start animate-fade-slide">
+              <div className="max-w-[82%] rounded-2xl rounded-bl-sm px-4 py-3 telemetry-card border border-[#00E5D4]/30 bg-[#0A182E]/90 text-slate-200 shadow-glass-sm space-y-1.5">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[#00E5D4] flex items-center gap-2">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>OCTUS SMS Engine &bull; Waiting for response</span>
+                </div>
+                <div className="flex items-center gap-2 text-xs font-mono text-slate-300">
+                  <span>
+                    {waitPhase === 0
+                      ? 'Gathering surrounding weather, river & IDRN data...'
+                      : 'Reasoning over your household profile...'}
+                  </span>
+                  <span className="inline-flex gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#00E5D4] animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#00E5D4] animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#00E5D4] animate-bounce" style={{ animationDelay: '300ms' }} />
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div ref={messagesEndRef} />
         </div>
 
         <form
@@ -123,16 +196,17 @@ export const SmsAssistantPage: React.FC = () => {
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Type an SMS question or keyword..."
-            className="flex-1 px-4 py-2.5 rounded-xl border border-sky-400/20 text-sm font-mono focus:outline-none"
+            disabled={sending}
+            placeholder={sending ? 'Waiting for OCTUS response...' : 'Type an SMS question or keyword...'}
+            className="flex-1 px-4 py-2.5 rounded-xl border border-sky-400/20 text-sm font-mono focus:outline-none disabled:opacity-60"
           />
           <button
             type="submit"
             disabled={sending || !input.trim()}
             className="btn-telemetry px-5 py-2.5 rounded-xl bg-[#0070FF] hover:bg-[#0EA5E9] text-white text-xs font-mono font-bold flex items-center gap-1.5 shadow-[0_0_14px_rgba(0,112,255,0.4)] disabled:opacity-50 cursor-pointer"
           >
-            <Send className="w-4 h-4" />
-            <span>Send</span>
+            {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            <span>{sending ? 'Waiting...' : 'Send'}</span>
           </button>
         </form>
       </div>

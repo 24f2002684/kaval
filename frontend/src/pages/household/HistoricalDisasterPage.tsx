@@ -43,7 +43,7 @@ export const HistoricalDisasterPage: React.FC = () => {
         setExposedYears(res.householdExposedYears || []);
       })
       .catch(() => {});
-  }, [household?._id]);
+  }, [household?._id, household?.coordinates?.lat, household?.coordinates?.lng]);
 
   const filteredEvents =
     typeFilter === 'all' ? events : events.filter((e) => e.type === typeFilter);

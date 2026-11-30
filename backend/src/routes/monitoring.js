@@ -1,9 +1,14 @@
 const express = require('express');
-const SimulationState = require('../models/SimulationState');
 const Household = require('../models/Household');
 const Alert = require('../models/Alert');
 const { requireAuth } = require('../middleware/auth');
 const { fetchLiveWeather, geocodeAddress } = require('../services/weatherService');
+const {
+  fetchElevation,
+  fetchFloodTelemetry,
+  fetchIdrnDistrictData,
+  evaluateLiveHouseholdRisk,
+} = require('../services/idrnService');
 const { classifyHouseholdRiskWithGroq } = require('../services/groqService');
 
 const router = express.Router();
@@ -16,44 +21,162 @@ router.get('/geocode', async (req, res) => {
   return res.json(result);
 });
 
-// GET /api/monitoring/live
-router.get('/live', requireAuth, async (req, res) => {
-  try {
-    const lat = parseFloat(req.query.lat) || 12.9781;
-    const lng = parseFloat(req.query.lng) || 80.2202;
+/**
+ * Helper: Evaluates live telemetry for a household and automatically creates an alert if stage escalated or no alert exists.
+ */
+async function evaluateAndAutoAlert(household, { autoCreateAlert = true } = {}) {
+  const lat = household?.coordinates?.lat || 17.4447;
+  const lng = household?.coordinates?.lng || 78.4664;
+  const state = household?.address?.state || 'Telangana';
+  const district = household?.address?.district || household?.address?.city || 'Hyderabad';
+  const locality = household?.address?.locality || 'Begumpet';
 
-    const [weather, simulation] = await Promise.all([
-      fetchLiveWeather(lat, lng),
-      SimulationState.findOne({ key: 'global' }),
-    ]);
+  const [weather, flood, elevRes, idrn] = await Promise.all([
+    fetchLiveWeather(lat, lng),
+    fetchFloodTelemetry(lat, lng),
+    fetchElevation(lat, lng),
+    fetchIdrnDistrictData({ state, district, locality }),
+  ]);
 
-    let householdPrediction = null;
-    if (req.user.householdId) {
-      const household = await Household.findById(req.user.householdId);
-      if (household && simulation) {
-        householdPrediction = await classifyHouseholdRiskWithGroq({
-          household,
-          weather,
-          simulation,
+  const liveEval = evaluateLiveHouseholdRisk({
+    household,
+    weather,
+    flood,
+    elevationMeters: elevRes.elevationMeters,
+  });
+
+  let prediction = null;
+  let autoAlertCreated = null;
+
+  if (household) {
+    const previousStage = household.currentRiskStage;
+    prediction = await classifyHouseholdRiskWithGroq({
+      household,
+      weather,
+      flood,
+      idrn,
+      liveEval,
+    });
+
+    household.currentRiskStage = prediction.stage || liveEval.stage;
+    household.riskScore = prediction.riskScore ?? liveEval.riskScore;
+    if (!household.safetyStatus) household.safetyStatus = {};
+    household.safetyStatus.allClear = household.currentRiskStage === 'green';
+    await household.save();
+
+    if (autoCreateAlert) {
+      const latestAlert = await Alert.findOne({ householdId: household._id }).sort({ issuedAt: -1 });
+      const stageChanged = previousStage !== household.currentRiskStage;
+      const staleOrMissing =
+        !latestAlert || Date.now() - new Date(latestAlert.issuedAt).getTime() > 6 * 60 * 60 * 1000;
+
+      if (stageChanged || staleOrMissing) {
+        autoAlertCreated = await Alert.create({
+          householdId: household._id,
+          stage: household.currentRiskStage,
+          type: household.currentRiskStage === 'green' ? 'all_clear' : 'flood',
+          title: prediction.title,
+          whatIsHappening: prediction.whatIsHappening,
+          hazardLocation: `${locality}, ${district}`,
+          whyReceiving: prediction.whyReceiving,
+          potentialImpact: prediction.potentialImpact,
+          recommendedAction: prediction.recommendedAction,
+          evacuationRecommended: Boolean(prediction.evacuationRecommended),
+          evacuationInstructed: household.currentRiskStage === 'red',
+          status: 'active',
+          isSimulatedDemo: false,
         });
       }
     }
+  }
 
-    // Build 12-hour chart series combining sample progression
-    const rainfallSeries = [
-      { time: '06:00', rainfallMm: 12, windKmh: 34, riverMeters: 3.1 },
-      { time: '08:00', rainfallMm: 22, windKmh: 46, riverMeters: 3.6 },
-      { time: '10:00', rainfallMm: 36, windKmh: 62, riverMeters: 4.2 },
-      { time: '12:00', rainfallMm: simulation?.rainfallMmHr || 44, windKmh: simulation?.windSpeedKmh || 78, riverMeters: simulation?.riverLevelMeters || 4.8 },
-      { time: '14:00 (Est)', rainfallMm: Math.round((simulation?.rainfallMmHr || 44) * 1.12), windKmh: Math.round((simulation?.windSpeedKmh || 78) * 1.08), riverMeters: Number(((simulation?.riverLevelMeters || 4.8) + 0.3).toFixed(1)) },
-      { time: '16:00 (Est)', rainfallMm: Math.round((simulation?.rainfallMmHr || 44) * 0.85), windKmh: Math.round((simulation?.windSpeedKmh || 78) * 0.9), riverMeters: Number(((simulation?.riverLevelMeters || 4.8) + 0.1).toFixed(1)) },
-    ];
+  return { weather, flood, elevRes, idrn, liveEval, prediction, autoAlertCreated };
+}
+
+// GET /api/monitoring/live — Automated real-time telemetry (Open-Meteo Weather + GloFAS Flood + Elevation + IDRN)
+router.get('/live', requireAuth, async (req, res) => {
+  try {
+    let household = null;
+    if (req.user.householdId) {
+      household = await Household.findById(req.user.householdId);
+    }
+
+    const lat = parseFloat(req.query.lat) || household?.coordinates?.lat || 12.9781;
+    const lng = parseFloat(req.query.lng) || household?.coordinates?.lng || 80.2202;
+
+    let result;
+    if (household) {
+      result = await evaluateAndAutoAlert(household, { autoCreateAlert: true });
+    } else {
+      const [weather, flood, elevRes, idrn] = await Promise.all([
+        fetchLiveWeather(lat, lng),
+        fetchFloodTelemetry(lat, lng),
+        fetchElevation(lat, lng),
+        fetchIdrnDistrictData({}),
+      ]);
+      const liveEval = evaluateLiveHouseholdRisk({
+        household: null,
+        weather,
+        flood,
+        elevationMeters: elevRes.elevationMeters,
+      });
+      result = { weather, flood, elevRes, idrn, liveEval, prediction: null, autoAlertCreated: null };
+    }
+
+    const { weather, flood, elevRes, idrn, liveEval, prediction, autoAlertCreated } = result;
+
+    // Build live 12-hour series from Open-Meteo hourly arrays
+    const rainfallSeries =
+      weather.hourlyTimes && weather.hourlyTimes.length > 0
+        ? weather.hourlyTimes.slice(0, 8).map((t, idx) => ({
+            time: new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            rainfallMm: Number((weather.hourlyPrecipitation?.[idx] ?? weather.precipitationMm ?? 0).toFixed(1)),
+            windKmh: Math.round(weather.hourlyWind?.[idx] ?? weather.windSpeedKmh ?? 18),
+            riverMeters: flood.estimatedRiverMeters,
+          }))
+        : [
+            {
+              time: 'Now',
+              rainfallMm: liveEval.rainMmHr,
+              windKmh: liveEval.windKmh,
+              riverMeters: flood.estimatedRiverMeters,
+            },
+          ];
+
+    // Provide live telemetry object shaped for dashboard cards
+    const liveTelemetry = {
+      activeScenario:
+        liveEval.stage === 'red'
+          ? 'live_critical'
+          : liveEval.stage === 'orange'
+            ? 'live_elevated'
+            : liveEval.stage === 'yellow'
+              ? 'live_advisory'
+              : 'live_normal',
+      cycloneName: `${household?.address?.district || 'Regional'} Live Basin`,
+      windSpeedKmh: Math.round(liveEval.windKmh),
+      rainfallMmHr: Number(liveEval.rainMmHr.toFixed(1)),
+      accumulatedRainfallMm: Number(
+        (weather.hourlyPrecipitation || []).slice(0, 12).reduce((acc, v) => acc + (v || 0), 0).toFixed(1)
+      ),
+      riverLevelMeters: flood.estimatedRiverMeters,
+      riverDangerMarkMeters: flood.dangerMarkMeters,
+      elevationMeters: elevRes.elevationMeters,
+      cycloneTrack: [
+        { lat, lng, label: `${household?.address?.locality || 'Monitored Zone'} (${liveEval.stage.toUpperCase()})` },
+      ],
+      updatedAt: new Date().toISOString(),
+    };
 
     return res.json({
       weather,
-      simulation,
+      flood,
+      elevation: elevRes,
+      idrn,
+      simulation: liveTelemetry,
       rainfallSeries,
-      householdPrediction,
+      householdPrediction: prediction,
+      autoAlertCreated,
       updatedAt: new Date().toISOString(),
     });
   } catch (err) {
@@ -61,111 +184,12 @@ router.get('/live', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/monitoring/scenario — Switch demo disaster scenario (normal | cyclone_watch | severe_flood | all_clear)
-router.post('/scenario', requireAuth, async (req, res) => {
-  try {
-    const { scenario } = req.body;
-    const presets = {
-      normal: {
-        activeScenario: 'normal',
-        windSpeedKmh: 18,
-        rainfallMmHr: 2,
-        accumulatedRainfallMm: 14,
-        riverLevelMeters: 2.4,
-        stage: 'green',
-        riskScore: 18,
-      },
-      cyclone_watch: {
-        activeScenario: 'cyclone_watch',
-        windSpeedKmh: 78,
-        rainfallMmHr: 44,
-        accumulatedRainfallMm: 162,
-        riverLevelMeters: 4.8,
-        stage: 'orange',
-        riskScore: 74,
-      },
-      severe_flood: {
-        activeScenario: 'severe_flood',
-        windSpeedKmh: 104,
-        rainfallMmHr: 76,
-        accumulatedRainfallMm: 285,
-        riverLevelMeters: 5.6,
-        stage: 'red',
-        riskScore: 91,
-      },
-      all_clear: {
-        activeScenario: 'all_clear',
-        windSpeedKmh: 16,
-        rainfallMmHr: 0,
-        accumulatedRainfallMm: 190,
-        riverLevelMeters: 2.8,
-        stage: 'green',
-        riskScore: 14,
-      },
-    };
-
-    const preset = presets[scenario];
-    if (!preset) return res.status(400).json({ error: 'Invalid scenario' });
-
-    const simulation = await SimulationState.findOneAndUpdate(
-      { key: 'global' },
-      {
-        activeScenario: preset.activeScenario,
-        windSpeedKmh: preset.windSpeedKmh,
-        rainfallMmHr: preset.rainfallMmHr,
-        accumulatedRainfallMm: preset.accumulatedRainfallMm,
-        riverLevelMeters: preset.riverLevelMeters,
-      },
-      { new: true }
-    );
-
-    // Update households & issue demo alert for the scenario
-    const households = await Household.find();
-    for (const h of households) {
-      h.currentRiskStage = h.geographicalAssessment?.isLowLying ? preset.stage : preset.stage === 'red' ? 'orange' : preset.stage;
-      h.riskScore = preset.riskScore;
-      h.safetyStatus.allClear = scenario === 'all_clear' || scenario === 'normal';
-      await h.save();
-    }
-
-    if (req.user.householdId) {
-      await Alert.create({
-        householdId: req.user.householdId,
-        stage: preset.stage,
-        type: scenario === 'all_clear' ? 'all_clear' : scenario === 'severe_flood' ? 'evacuation' : 'cyclone',
-        title:
-          scenario === 'all_clear'
-            ? 'All Clear — Conditions Have Stabilized (Demo)'
-            : scenario === 'severe_flood'
-              ? 'Immediate Danger — Evacuate Now (Demo)'
-              : scenario === 'cyclone_watch'
-                ? 'Elevated Cyclone & Flood Risk (Demo)'
-                : 'Normal Weather Conditions (Demo)',
-        whatIsHappening: `Simulation switched to ${scenario.replace('_', ' ')} (${preset.rainfallMmHr} mm/hr, ${preset.windSpeedKmh} km/h).`,
-        hazardLocation: 'Chennai Coastal & Velachery Basin',
-        whyReceiving: 'Live scenario update for your registered household.',
-        potentialImpact:
-          preset.stage === 'red'
-            ? 'High probability of ground-floor inundation and road cut-off.'
-            : preset.stage === 'orange'
-              ? 'Drainage overflow risk in low-lying pockets.'
-              : 'No immediate threat to residential structures.',
-        recommendedAction:
-          preset.stage === 'red'
-            ? 'Evacuate immediately to your recommended accessible shelter.'
-            : preset.stage === 'orange'
-              ? 'Prepare emergency kit and assist elderly family members early.'
-              : 'Continue normal routines; safety monitoring remains active.',
-        evacuationRecommended: preset.stage === 'orange' || preset.stage === 'red',
-        evacuationInstructed: preset.stage === 'red',
-        isSimulatedDemo: true,
-      });
-    }
-
-    return res.json({ simulation });
-  } catch (err) {
-    return res.status(500).json({ error: err.message });
-  }
+// POST /api/monitoring/scenario — Disabled: alerts are strictly automated from live IDRN + Open-Meteo APIs
+router.post('/scenario', requireAuth, (req, res) => {
+  return res.status(403).json({
+    error: 'Manual alert simulation is disabled. Risk stages and alerts are automatically computed from live IDRN, Open-Meteo Weather, GloFAS Flood, and Elevation APIs.',
+  });
 });
 
 module.exports = router;
+module.exports.evaluateAndAutoAlert = evaluateAndAutoAlert;

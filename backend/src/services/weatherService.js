@@ -4,7 +4,7 @@ const axios = require('axios');
  * Fetches live weather from Open-Meteo (free, no API key required).
  * Falls back cleanly if network is unavailable.
  */
-async function fetchLiveWeather(lat = 12.9791, lng = 80.2214) {
+async function fetchLiveWeather(lat = 17.4447, lng = 78.4664) {
   const baseUrl = process.env.OPEN_METEO_BASE_URL || 'https://api.open-meteo.com/v1';
   try {
     const res = await axios.get(`${baseUrl}/forecast`, {
@@ -71,9 +71,9 @@ async function geocodeAddress(query) {
       ok: false,
       results: [
         {
-          displayName: `${query} (Chennai Default Coordinates)`,
-          lat: 12.9791,
-          lng: 80.2214,
+          displayName: `${query} (Hyderabad Default Coordinates)`,
+          lat: 17.4447,
+          lng: 78.4664,
         },
       ],
     };

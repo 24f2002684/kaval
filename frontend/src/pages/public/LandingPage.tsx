@@ -181,8 +181,14 @@ export const LandingPage: React.FC = () => {
 
       {/* Atmospheric Hero with Interactive Auto-Cycling Stage Simulator */}
       <section className="relative overflow-hidden border-b border-sky-400/15 py-14 sm:py-20 px-4 sm:px-6 lg:px-8">
-        <div className="pointer-events-none absolute -top-28 -right-20 w-[480px] h-[480px] rounded-full bg-[#0070FF]/16 blur-[130px]" />
-        <div className="pointer-events-none absolute -bottom-28 -left-20 w-[420px] h-[420px] rounded-full bg-[#00E5D4]/12 blur-[120px]" />
+        {/* Vibrant Gradient Circles and Ambient Light Spheres */}
+        <div className="pointer-events-none absolute -top-28 -right-20 w-[520px] h-[520px] rounded-full bg-gradient-to-tr from-[#0070FF]/25 via-[#0EA5E9]/20 to-[#00E5D4]/20 blur-[130px] animate-pulse" />
+        <div className="pointer-events-none absolute -bottom-28 -left-20 w-[480px] h-[480px] rounded-full bg-gradient-to-br from-[#00E5D4]/20 via-[#7C3AED]/15 to-[#0070FF]/25 blur-[120px]" />
+        <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-gradient-to-r from-[#0070FF]/10 to-[#00E5D4]/10 blur-[140px]" />
+
+        {/* Subtle Concentric Orbital Radar Geometry */}
+        <div className="pointer-events-none absolute -top-32 right-1/4 w-[480px] h-[480px] rounded-full border border-sky-400/10" />
+        <div className="pointer-events-none absolute -top-16 right-1/4 w-[340px] h-[340px] rounded-full border border-dashed border-cyan-400/15 animate-spin" style={{ animationDuration: '60s' }} />
 
         <div className="relative max-w-7xl mx-auto grid lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-6 space-y-6">

@@ -6,9 +6,17 @@ const Shelter = require('../models/Shelter');
 const Alert = require('../models/Alert');
 const { requireAuth, signToken } = require('../middleware/auth');
 const { extractDocumentWithGroq } = require('../services/groqService');
+const { geocodeAddress } = require('../services/weatherService');
+const {
+  fetchElevation,
+  fetchIdrnDistrictData,
+  fetchSurroundingFeatures,
+} = require('../services/idrnService');
+const { evaluateAndAutoAlert } = require('./monitoring');
 const {
   buildGeographicalAssessment,
   getHistoricalDisasters,
+  rankSheltersForHousehold,
 } = require('../services/assessmentService');
 
 const router = express.Router();
@@ -182,12 +190,20 @@ router.get('/me', requireAuth, async (req, res) => {
   }
 });
 
-// PUT /api/households/:id — Update household profile, address, members, occupants
+// PUT /api/households/:id — Update household profile, address, members, occupants & dynamically re-assess
 router.put('/:id', requireAuth, async (req, res) => {
   try {
     const updates = { ...req.body };
     const household = await Household.findById(req.params.id);
     if (!household) return res.status(404).json({ error: 'Household not found' });
+
+    const addressChanged =
+      updates.address &&
+      (updates.address.street !== household.address?.street ||
+        updates.address.locality !== household.address?.locality ||
+        updates.address.city !== household.address?.city ||
+        updates.address.state !== household.address?.state ||
+        updates.address.pinCode !== household.address?.pinCode);
 
     const updatable = [
       'headName',
@@ -207,12 +223,65 @@ router.put('/:id', requireAuth, async (req, res) => {
       }
     }
 
-    if (updates.address || updates.coordinates) {
-      household.geographicalAssessment = buildGeographicalAssessment(household);
+    // Always re-geocode when address is submitted (unless explicit coordinates were supplied)
+    if (updates.address && !updates.coordinates) {
+      const addr = household.address || {};
+      const candidateQueries = [
+        [addr.street, addr.locality, addr.city, addr.state, addr.pinCode].filter(Boolean).join(', '),
+        [addr.locality, addr.state, 'India'].filter(Boolean).join(', '),
+        [addr.locality, addr.city, addr.state].filter(Boolean).join(', '),
+        [addr.locality, 'India'].filter(Boolean).join(', '),
+        [addr.city, addr.district, addr.state].filter(Boolean).join(', '),
+        [addr.city, addr.state].filter(Boolean).join(', '),
+        addr.pinCode ? `${addr.pinCode}, India` : '',
+      ].filter(Boolean);
+
+      for (const q of candidateQueries) {
+        const geo = await geocodeAddress(q);
+        if (geo.ok && geo.results && geo.results[0]) {
+          household.coordinates = {
+            lat: geo.results[0].lat,
+            lng: geo.results[0].lng,
+          };
+          break;
+        }
+      }
+    }
+
+    if (updates.address || updates.coordinates || updates.members) {
+      const lat = household.coordinates?.lat || 12.9781;
+      const lng = household.coordinates?.lng || 80.2202;
+      const locality = household.address?.locality || 'Velachery';
+
+      const [elevRes, surroundings, shelters] = await Promise.all([
+        fetchElevation(lat, lng),
+        fetchSurroundingFeatures(lat, lng, locality),
+        Shelter.find(),
+      ]);
+
+      household.geographicalAssessment = buildGeographicalAssessment(household, {
+        elevationMeters: elevRes.elevationMeters,
+        nearestWaterway: surroundings.nearestWaterway,
+        nearbyRoads: surroundings.nearbyRoads,
+      });
+
+      if (shelters.length > 0) {
+        const ranked = rankSheltersForHousehold(household, shelters);
+        if (ranked[0]) {
+          household.assignedShelterId = ranked[0]._id;
+        }
+      }
     }
 
     await household.save();
-    return res.json({ household });
+
+    // Dynamically re-evaluate live weather, river discharge, and IDRN risk & issue updated alert if needed
+    if (updates.address || updates.coordinates || updates.members) {
+      await evaluateAndAutoAlert(household, { autoCreateAlert: true });
+    }
+
+    const populated = await Household.findById(household._id).populate('assignedShelterId');
+    return res.json({ household: populated });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -225,13 +294,21 @@ router.get('/:id/geographical-assessment', requireAuth, async (req, res) => {
     if (!household) return res.status(404).json({ error: 'Household not found' });
 
     const shelters = await Shelter.find();
-    const { lat, lng } = household.coordinates;
+    const lat = household.coordinates?.lat || 12.9781;
+    const lng = household.coordinates?.lng || 80.2202;
+    const locality = household.address?.locality || 'Velachery';
+    const district = household.address?.district || household.address?.city || 'Chennai';
+    const state = household.address?.state || 'Tamil Nadu';
 
-    // Sample surrounding hydrological & infrastructure features for the interactive map
+    const [liveSurroundings, idrn] = await Promise.all([
+      fetchSurroundingFeatures(lat, lng, locality),
+      fetchIdrnDistrictData({ state, district, locality }),
+    ]);
+
     const surroundings = {
       rivers: [
         {
-          name: 'Adyar River Tributary',
+          name: liveSurroundings.nearestWaterway || `${locality} River Tributary`,
           coords: [
             [lat + 0.008, lng - 0.012],
             [lat + 0.005, lng - 0.003],
@@ -241,7 +318,7 @@ router.get('/:id/geographical-assessment', requireAuth, async (req, res) => {
       ],
       canalsAndDrains: [
         {
-          name: household.geographicalAssessment.drainageNetwork,
+          name: household.geographicalAssessment?.drainageNetwork || `${locality} Main Stormwater Drain`,
           coords: [
             [lat - 0.003, lng - 0.007],
             [lat - 0.001, lng + 0.001],
@@ -250,18 +327,23 @@ router.get('/:id/geographical-assessment', requireAuth, async (req, res) => {
         },
       ],
       waterBodies: [
-        { name: 'Velachery Lake Basin', lat: lat - 0.006, lng: lng - 0.005, radiusMeters: 320 },
+        { name: `${locality} Retention Basin`, lat: lat - 0.006, lng: lng - 0.005, radiusMeters: 320 },
       ],
-      bridgesAndRoads: [
-        { name: '100ft Bypass Causeway (Flood-Prone)', lat: lat + 0.002, lng: lng + 0.004, status: 'watch' },
-        { name: 'Vijayanagar Elevated Overpass (Safe)', lat: lat + 0.006, lng: lng + 0.003, status: 'clear' },
-      ],
+      bridgesAndRoads: (liveSurroundings.nearbyRoads || [`${locality} Main Road`, 'Elevated Overpass']).map(
+        (roadName, idx) => ({
+          name: roadName,
+          lat: lat + 0.002 + idx * 0.002,
+          lng: lng + 0.004 - idx * 0.001,
+          status: idx === 0 ? 'watch' : 'clear',
+        })
+      ),
     };
 
     return res.json({
       household,
       assessment: household.geographicalAssessment,
       surroundings,
+      idrn,
       shelters,
     });
   } catch (err) {
@@ -274,7 +356,8 @@ router.get('/:id/historical-disasters', requireAuth, async (req, res) => {
   try {
     const household = await Household.findById(req.params.id);
     if (!household) return res.status(404).json({ error: 'Household not found' });
-    return res.json(getHistoricalDisasters(household));
+    const history = await getHistoricalDisasters(household);
+    return res.json(history);
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Route, MapPin, Navigation, Info, Compass, ShieldCheck } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -10,10 +10,12 @@ import { Shelter } from '../../types';
 interface DirectionsResponse {
   shelter: Shelter;
   directions: {
+    source?: string;
     startingLocation: string;
     destination: string;
     distanceKm: number;
     estimatedWalkMinutes: number;
+    routeCoords?: [number, number][];
     note: string;
     steps: Array<{
       stepNumber: number;
@@ -28,31 +30,88 @@ export const EvacuationDirectionsPage: React.FC = () => {
   const { household } = useAuth();
   const [searchParams] = useSearchParams();
   const [data, setData] = useState<DirectionsResponse | null>(null);
+  const [safeStatus, setSafeStatus] = useState<{ headline: string; reason: string } | null>(null);
   const [showMap, setShowMap] = useState(true);
 
   useEffect(() => {
     const queryId = searchParams.get('shelterId');
-    const assignedId =
-      typeof household?.assignedShelterId === 'string'
-        ? household.assignedShelterId
-        : household?.assignedShelterId?._id;
+    const customLat = searchParams.get('lat');
+    const customLng = searchParams.get('lng');
+    const customName = searchParams.get('name');
+    const customAddress = searchParams.get('address');
 
     const load = async () => {
-      let targetId = queryId || assignedId;
-      if (!targetId) {
-        const suitable = await api.get<{ shelters: Shelter[] }>('/shelters/suitable');
-        targetId = suitable.shelters[0]?._id;
-      }
-      if (targetId) {
-        const res = await api.get<DirectionsResponse>(`/shelters/${targetId}/directions`);
+      setSafeStatus(null);
+      if (customLat && customLng) {
+        const res = await api.get<DirectionsResponse>(
+          `/shelters/directions/custom?lat=${customLat}&lng=${customLng}&name=${encodeURIComponent(customName || '')}&address=${encodeURIComponent(customAddress || '')}`
+        );
         setData(res);
+        return;
+      }
+
+      if (queryId) {
+        const res = await api.get<DirectionsResponse>(`/shelters/${queryId}/directions`);
+        setData(res);
+        return;
+      }
+
+      // Check automated shelter status first
+      const suitable = await api.get<{
+        shelterNeeded: boolean;
+        status: string;
+        headline: string;
+        reason: string;
+        shelters: Shelter[];
+      }>('/shelters/suitable');
+
+      if (suitable.status === 'NO_SHELTER_NEEDED') {
+        setSafeStatus({ headline: suitable.headline, reason: suitable.reason });
+        setData(null);
+        return;
+      }
+
+      const top = suitable.shelters[0];
+      if (top) {
+        const isCustomOsm = !/^[0-9a-fA-F]{24}$/.test(top._id);
+        if (isCustomOsm) {
+          const res = await api.get<DirectionsResponse>(
+            `/shelters/directions/custom?lat=${top.coordinates.lat}&lng=${top.coordinates.lng}&name=${encodeURIComponent(top.name)}&address=${encodeURIComponent(top.address)}`
+          );
+          setData(res);
+        } else {
+          const res = await api.get<DirectionsResponse>(`/shelters/${top._id}/directions`);
+          setData(res);
+        }
       }
     };
     load().catch(() => {});
-  }, [household?._id, searchParams]);
+  }, [household?._id, household?.coordinates?.lat, household?.coordinates?.lng, household?.currentRiskStage, searchParams]);
+
+  if (safeStatus) {
+    return (
+      <div className="space-y-6 animate-page-switch">
+        <div className="telemetry-card rounded-2xl p-8 border border-emerald-500/40 bg-emerald-500/5 text-center space-y-4">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+            <ShieldCheck className="w-8 h-8 text-emerald-400" />
+          </div>
+          <h2 className="text-xl font-bold text-white">{safeStatus.headline}</h2>
+          <p className="text-xs font-mono text-slate-300 max-w-xl mx-auto leading-relaxed">{safeStatus.reason}</p>
+          <div className="pt-2">
+            <Link
+              to="/household/monitoring"
+              className="btn-telemetry inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0070FF] text-white text-xs font-mono font-bold"
+            >
+              View Live Monitoring &rarr;
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!data) {
-    return <LoadingState message="Calculating Safe Evacuation Route..." subtext="Evaluating dry path corridors & accessible shelters" />;
+    return <LoadingState message="Calculating Safe Evacuation Route..." subtext="Fetching live OSRM street-level routing & accessible shelters" />;
   }
 
   const { shelter, directions } = data;
@@ -68,11 +127,11 @@ export const EvacuationDirectionsPage: React.FC = () => {
               <span className="w-2 h-2 rounded-full bg-[#00E5D4] animate-pulse" />
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <Route className="w-5 h-5 text-[#00E5D4]" />
-                <span>Natural-Language Evacuation Directions</span>
+                <span>Live Street-Level Evacuation Directions</span>
               </h2>
             </div>
             <p className="text-xs font-mono text-slate-400 mt-1">
-              Clear, landmark-based walking &amp; transit instructions designed for high-stress offline navigation.
+              Turn-by-turn walking navigation ({directions.source || 'osrm-live'}) from your doorstep to the assigned relief center.
             </p>
           </div>
           <div className="text-right font-mono">
@@ -150,6 +209,18 @@ export const EvacuationDirectionsPage: React.FC = () => {
             center={[household.coordinates.lat, household.coordinates.lng]}
             zoom={14}
             heightClass="h-80"
+            polylines={
+              directions.routeCoords && directions.routeCoords.length > 1
+                ? [
+                    {
+                      id: 'evac-route',
+                      coords: directions.routeCoords,
+                      color: '#00E5D4',
+                      label: `Evacuation Route (${directions.distanceKm} km)`,
+                    },
+                  ]
+                : []
+            }
             markers={[
               {
                 id: 'home',
@@ -159,11 +230,10 @@ export const EvacuationDirectionsPage: React.FC = () => {
                 color: 'teal',
               },
               {
-                id: shelter._id,
+                id: shelter._id || 'shelter',
                 lat: shelter.coordinates.lat,
                 lng: shelter.coordinates.lng,
                 title: shelter.name,
-                subtitle: `${shelter.capacity - shelter.currentOccupancy} seats open`,
                 color: 'green',
               },
             ]}

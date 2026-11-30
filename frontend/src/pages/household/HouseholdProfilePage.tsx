@@ -2,6 +2,7 @@
 import { Save, Plus, Trash2, FileText, CheckCircle2, User, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
+import { LeafletMap } from '../../components/LeafletMap';
 import { FamilyMember, Household } from '../../types';
 
 export const HouseholdProfilePage: React.FC = () => {
@@ -11,6 +12,8 @@ export const HouseholdProfilePage: React.FC = () => {
   const [street, setStreet] = useState('');
   const [locality, setLocality] = useState('');
   const [city, setCity] = useState('');
+  const [district, setDistrict] = useState('');
+  const [stateName, setStateName] = useState('');
   const [pinCode, setPinCode] = useState('');
   const [currentOccupantCount, setCurrentOccupantCount] = useState(1);
   const [members, setMembers] = useState<FamilyMember[]>([]);
@@ -24,6 +27,8 @@ export const HouseholdProfilePage: React.FC = () => {
     setStreet(household.address.street);
     setLocality(household.address.locality);
     setCity(household.address.city);
+    setDistrict(household.address.district || household.address.city);
+    setStateName(household.address.state || 'Telangana');
     setPinCode(household.address.pinCode);
     setCurrentOccupantCount(household.currentOccupantCount);
     setMembers(household.members || []);
@@ -36,16 +41,18 @@ export const HouseholdProfilePage: React.FC = () => {
     setSaving(true);
     setSavedMsg('');
     try {
-      await api.put<{ household: Household }>(`/households/${household._id}`, {
+      const res = await api.put<{ household: Household }>(`/households/${household._id}`, {
         headName,
         mobile,
-        address: { ...household.address, street, locality, city, pinCode },
+        address: { ...household.address, street, locality, city, district, state: stateName, pinCode },
         currentOccupantCount,
         registeredMemberCount: members.length,
         members,
       });
       await refreshProfile();
-      setSavedMsg('Household profile updated and geographical risk model re-synthesized.');
+      setSavedMsg(
+        `Profile updated! Re-geocoded to (${res.household.coordinates.lat.toFixed(4)}, ${res.household.coordinates.lng.toFixed(4)}), elevation ${res.household.geographicalAssessment?.elevationMeters}m, live stage: ${res.household.currentRiskStage.toUpperCase()}.`
+      );
     } finally {
       setSaving(false);
     }
@@ -107,6 +114,32 @@ export const HouseholdProfilePage: React.FC = () => {
               <input value={pinCode} onChange={(e) => setPinCode(e.target.value)} className="w-1/3 px-3.5 py-2.5 rounded-xl border border-sky-400/20 text-sm font-sans" />
             </div>
           </div>
+          <div>
+            <label className="block text-slate-300 mb-1">District</label>
+            <input value={district} onChange={(e) => setDistrict(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-sky-400/20 text-sm font-sans" />
+          </div>
+          <div>
+            <label className="block text-slate-300 mb-1">State</label>
+            <input value={stateName} onChange={(e) => setStateName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-sky-400/20 text-sm font-sans" />
+          </div>
+        </div>
+
+        <div className="pt-2">
+          <LeafletMap
+            center={[household.coordinates.lat, household.coordinates.lng]}
+            zoom={14}
+            heightClass="h-56"
+            markers={[
+              {
+                id: 'household-pin',
+                lat: household.coordinates.lat,
+                lng: household.coordinates.lng,
+                title: `${household.headName}'s House`,
+                subtitle: `${household.address.locality}, ${household.address.city}`,
+                color: 'teal',
+              },
+            ]}
+          />
         </div>
       </div>
 

@@ -91,7 +91,7 @@ export const EmergencySosPage: React.FC = () => {
               <div className="font-semibold text-white mt-1">
                 {household
                   ? `${household.address.houseNumber}, ${household.address.street}, ${household.address.locality}`
-                  : 'Velachery, Chennai'}
+                  : 'Begumpet, Hyderabad'}
               </div>
             </div>
           </div>

@@ -21,18 +21,18 @@ import { FamilyMember } from '../../types';
 
 export const RegisterHouseholdPage: React.FC = () => {
   const navigate = useNavigate();
-  const [headName, setHeadName] = useState('Meenakshi Sundaram');
+  const [headName, setHeadName] = useState('Meenakshi Reddy');
   const [mobile, setMobile] = useState('+919840112233');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('octus2026');
   const [houseNumber, setHouseNumber] = useState('No. 14');
-  const [street, setStreet] = useState('Gandhi Salai');
-  const [locality, setLocality] = useState('Ram Nagar, Velachery');
-  const [city, setCity] = useState('Chennai');
-  const [district, setDistrict] = useState('Chennai');
-  const [state, setState] = useState('Tamil Nadu');
-  const [pinCode, setPinCode] = useState('600042');
-  const [coords, setCoords] = useState<{ lat: number; lng: number }>({ lat: 12.9781, lng: 80.2202 });
+  const [street, setStreet] = useState('Balkampet Main Road');
+  const [locality, setLocality] = useState('Begumpet');
+  const [city, setCity] = useState('Hyderabad');
+  const [district, setDistrict] = useState('Hyderabad');
+  const [state, setState] = useState('Telangana');
+  const [pinCode, setPinCode] = useState('500016');
+  const [coords, setCoords] = useState<{ lat: number; lng: number }>({ lat: 17.4447, lng: 78.4664 });
   const [currentOccupantCount, setCurrentOccupantCount] = useState(4);
   const [geocoding, setGeocoding] = useState(false);
 

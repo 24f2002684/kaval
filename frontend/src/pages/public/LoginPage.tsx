@@ -56,14 +56,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ defaultTab = 'login' }) =>
           password: password || 'octus2026',
           address: {
             houseNumber: '14',
-            street: 'Gandhi Salai',
-            locality: 'Velachery',
-            city: 'Chennai',
-            district: 'Chennai',
-            state: 'Tamil Nadu',
-            pinCode: '600042',
+            street: 'Balkampet Main Road',
+            locality: 'Begumpet',
+            city: 'Hyderabad',
+            district: 'Hyderabad',
+            state: 'Telangana',
+            pinCode: '500016',
           },
-          coordinates: { lat: 12.9781, lng: 80.2202 },
+          coordinates: { lat: 17.4447, lng: 78.4664 },
           registeredMemberCount: 1,
           currentOccupantCount: 1,
           members: [
@@ -120,7 +120,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ defaultTab = 'login' }) =>
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-[#060D1A] flex items-center justify-center p-3 sm:p-5 lg:p-7 select-none">
+    <div className="h-screen w-screen overflow-hidden bg-[#030713] flex items-center justify-center p-3 sm:p-5 lg:p-7 select-none relative">
       {/* Loading Overlay */}
       <AuthLoadingOverlay
         isVisible={loadingActive}
@@ -129,125 +129,120 @@ export const LoginPage: React.FC<LoginPageProps> = ({ defaultTab = 'login' }) =>
         onFinished={onLoadingComplete}
       />
 
-      {/* Main Container Card (Framed split layout with entrance animation) */}
-      <div className="w-full max-w-6xl h-full max-h-[720px] rounded-3xl bg-[#081326] border border-sky-400/20 shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 relative">
-        
-        {/* LEFT PANEL: Rich Blue Branded Showcase with Large Side Logo & Entrance Animation */}
-        <div className="hidden lg:flex lg:col-span-6 bg-gradient-to-br from-[#004899] via-[#0060C4] to-[#0084FF] p-8 lg:p-10 flex-col justify-between relative overflow-hidden text-white animate-auth-left">
-          {/* Subtle Ambient Mesh & Rings */}
-          <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-white/10 blur-3xl" />
-          <div className="pointer-events-none absolute bottom-0 right-0 w-80 h-80 rounded-full bg-[#00E5D4]/20 blur-3xl" />
+      {/* DYNAMIC AMBIENT GRADIENT MESH BACKGROUND */}
+      <div className="pointer-events-none absolute -top-32 -left-32 w-[600px] h-[600px] rounded-full bg-gradient-to-br from-[#0052CC]/30 via-[#0EA5E9]/18 to-transparent blur-[120px] animate-dynamic-mesh" />
+      <div className="pointer-events-none absolute -bottom-32 -right-32 w-[650px] h-[650px] rounded-full bg-gradient-to-tl from-[#00E5D4]/22 via-[#0048B3]/25 to-transparent blur-[130px] animate-dynamic-mesh-counter" />
 
+      {/* Main Container Card */}
+      <div className="w-full max-w-6xl h-full max-h-[720px] rounded-3xl bg-[#081326] border border-white/10 shadow-[0_20px_70px_rgba(0,0,0,0.7)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 relative">
+        
+        {/* ========================================================================= */}
+        {/* LEFT PANEL: Clean, Solid Blue Gradient Showcase */}
+        {/* ========================================================================= */}
+        <div className="hidden lg:flex lg:col-span-6 bg-gradient-to-br from-[#004DB3] to-[#0070FF] p-8 lg:p-10 flex-col justify-between relative text-white animate-auth-left">
+          
           {/* Top Row: Back to Home Button & Large Side Logo */}
-          <div className="relative z-10 space-y-5">
-            {/* Back to Home Button */}
+          <div className="space-y-6">
             <Link
               to="/"
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-white text-xs font-mono font-medium tracking-wide transition-all duration-200 hover:-translate-x-1 group cursor-pointer shadow-sm w-fit"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-medium tracking-wide transition-all duration-200 hover:-translate-x-1 group cursor-pointer w-fit"
             >
               <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-1 transition-transform" />
               <span>Back to Home</span>
             </Link>
 
-            {/* Enriched & Enlarged Side Logo */}
-            <div className="flex items-center gap-4 group pt-1">
-              <div className="relative shrink-0">
-                <div className="absolute -inset-1 rounded-3xl bg-gradient-to-r from-white/35 to-[#00E5D4]/45 blur-md opacity-70 group-hover:opacity-100 transition-opacity" />
-                <div className="w-16 h-16 sm:w-20 sm:h-20 relative rounded-2xl bg-white/15 backdrop-blur-md border border-white/35 flex items-center justify-center p-2.5 shadow-[0_8px_30px_rgba(0,0,0,0.3)] group-hover:scale-105 transition-transform duration-300">
-                  <img src={logoImg} alt="OCTUS" className="w-full h-full object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.4)]" />
-                </div>
+            {/* Enriched Large Side Logo (Clean, No v2.4, No Clutter) */}
+            <div className="flex items-center gap-3.5">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center p-2.5 shadow-lg">
+                <img src={logoImg} alt="OCTUS" className="w-full h-full object-contain" />
               </div>
-              <div className="leading-tight">
-                <div className="text-3xl sm:text-4xl font-black tracking-[0.08em] text-white flex items-center gap-2">
-                  <span>OCTUS</span>
-                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-white/20 border border-white/30 text-sky-100 font-bold tracking-widest">
-                    v2.4
-                  </span>
-                </div>
-                <div className="text-[11px] font-mono tracking-widest text-sky-200 uppercase mt-1 font-semibold">
-                  Disaster Intelligence
-                </div>
+              <div>
+                <span className="text-3xl sm:text-4xl font-black tracking-wider text-white">OCTUS</span>
               </div>
             </div>
 
-            <div className="pt-2">
+            <div className="pt-1">
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
                 Doorstep Flood Defense &amp; Evacuation Intel
               </h1>
-              <p className="text-xs sm:text-sm text-sky-100/85 mt-2 max-w-md leading-relaxed font-sans">
+              <p className="text-xs sm:text-sm text-sky-100/90 mt-2 max-w-md leading-relaxed font-sans">
                 Predictive hydrometric radar and tailored safety guidance delivered to every home before water rises.
               </p>
             </div>
           </div>
 
-          {/* Floating Miniature Product Dashboard Preview (Reference-Inspired) */}
-          <div className="relative z-10 my-3 flex items-center justify-center">
-            <div className="w-full max-w-sm rounded-2xl bg-[#061122]/90 backdrop-blur-xl border border-white/20 p-4 shadow-[0_16px_40px_rgba(0,0,0,0.4)] space-y-3 transform -rotate-1 hover:rotate-0 transition-transform duration-500">
+          {/* Floating Miniature Product Dashboard Preview Card (Clean, Minimal Content) */}
+          <div className="my-2 flex items-center justify-center">
+            <div className="w-full max-w-sm rounded-2xl bg-[#061122]/90 border border-white/15 p-4 shadow-xl space-y-3">
               {/* Mini App Header */}
               <div className="flex items-center justify-between border-b border-white/10 pb-2">
                 <div className="flex items-center gap-2">
                   <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="text-[11px] font-mono font-bold tracking-wide text-white">Velachery Radar</span>
+                  <span className="text-xs font-semibold tracking-wide text-white">Begumpet Radar</span>
                 </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#00E5D4]/20 text-[#00E5D4] border border-[#00E5D4]/30 font-semibold">
-                  LIVE TELEMETRY
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#00E5D4]/20 text-[#00E5D4] font-semibold">
+                  LIVE
                 </span>
               </div>
 
               {/* Mini Metrics Row */}
               <div className="grid grid-cols-3 gap-2 text-left">
                 <div className="p-2 rounded-xl bg-white/5 border border-white/10">
-                  <div className="text-[9px] font-mono text-sky-200">Rainfall</div>
+                  <div className="text-[10px] text-sky-200">Rainfall</div>
                   <div className="text-xs font-bold text-white mt-0.5">44 mm/h</div>
                 </div>
                 <div className="p-2 rounded-xl bg-white/5 border border-white/10">
-                  <div className="text-[9px] font-mono text-sky-200">Elevation</div>
+                  <div className="text-[10px] text-sky-200">Elevation</div>
                   <div className="text-xs font-bold text-white mt-0.5">4.2 m</div>
                 </div>
                 <div className="p-2 rounded-xl bg-white/5 border border-white/10">
-                  <div className="text-[9px] font-mono text-sky-200">Stage</div>
+                  <div className="text-[10px] text-sky-200">Stage</div>
                   <div className="text-xs font-bold text-amber-300 mt-0.5">Orange</div>
                 </div>
               </div>
 
-              {/* Floating Status Pill Tags */}
-              <div className="flex items-center justify-between pt-1 text-[10px] font-mono">
-                <span className="px-2 py-1 rounded-lg bg-white/10 text-slate-200">
+              {/* Status Pill Tag */}
+              <div className="flex items-center justify-between pt-0.5 text-[10px]">
+                <span className="text-slate-300">
                   Nearest Shelter: 450m
                 </span>
-                <span className="px-2 py-1 rounded-lg bg-[#00E5D4]/20 text-[#00E5D4] font-semibold">
+                <span className="px-2 py-0.5 rounded-full bg-[#00E5D4]/20 text-[#00E5D4] font-semibold">
                   Safe Route Clear
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Footer Copyright */}
-          <div className="relative z-10 text-[11px] font-mono text-sky-200/70">
+          {/* Clean Copyright Footer (No Technical Jargon) */}
+          <div className="text-xs text-sky-200/80">
             &copy; OCTUS 2026. All Rights Reserved.
           </div>
         </div>
 
-        {/* RIGHT PANEL: Clean, Spacious, Minimal Floating Auth Card with Entrance Animation */}
+        {/* ========================================================================= */}
+        {/* RIGHT PANEL: Sleek Dark Surface & Minimal Floating Auth Card */}
+        {/* ========================================================================= */}
         <div className="col-span-1 lg:col-span-6 bg-[#07101E] flex items-center justify-center p-6 sm:p-8 lg:p-10 relative">
+          
           {/* Mobile Back to Home Link */}
           <Link
             to="/"
-            className="lg:hidden absolute top-4 left-5 inline-flex items-center gap-1.5 text-xs font-mono text-slate-400 hover:text-white transition-colors cursor-pointer"
+            className="lg:hidden absolute top-4 left-5 inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Home</span>
           </Link>
 
-          {/* Central Floating Card (Reference Inspired with 4 Corner Rivet Dots & Card Entrance) */}
-          <div className="w-full max-w-md rounded-3xl bg-[#0B172E] border border-sky-400/25 p-7 sm:p-8 shadow-glass-lg relative animate-auth-card">
-            {/* 4 Corner Subtle Rivet Dots (Matching Reference Aesthetic) */}
-            <span className="absolute top-3.5 left-3.5 w-1.5 h-1.5 rounded-full bg-sky-400/30" />
-            <span className="absolute top-3.5 right-3.5 w-1.5 h-1.5 rounded-full bg-sky-400/30" />
-            <span className="absolute bottom-3.5 left-3.5 w-1.5 h-1.5 rounded-full bg-sky-400/30" />
-            <span className="absolute bottom-3.5 right-3.5 w-1.5 h-1.5 rounded-full bg-sky-400/30" />
+          {/* Central Floating Card (Reference Inspired) */}
+          <div className="w-full max-w-md rounded-3xl bg-[#0B172E] border border-white/10 p-7 sm:p-8 shadow-2xl relative animate-auth-card">
+            
+            {/* 4 Corner Subtle Rivet Dots */}
+            <span className="absolute top-3.5 left-3.5 w-1.5 h-1.5 rounded-full bg-white/20" />
+            <span className="absolute top-3.5 right-3.5 w-1.5 h-1.5 rounded-full bg-white/20" />
+            <span className="absolute bottom-3.5 left-3.5 w-1.5 h-1.5 rounded-full bg-white/20" />
+            <span className="absolute bottom-3.5 right-3.5 w-1.5 h-1.5 rounded-full bg-white/20" />
 
-            {/* Centered Circular Logo (Top of form remains clean & compact) */}
+            {/* Centered Circular Logo */}
             <div className="flex flex-col items-center text-center space-y-1 mb-5">
               <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#0070FF] to-[#00E5D4] p-0.5 shadow-md flex items-center justify-center mb-1">
                 <div className="w-full h-full rounded-[14px] bg-[#061122] flex items-center justify-center p-2">
@@ -272,7 +267,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ defaultTab = 'login' }) =>
 
             {/* Error Message */}
             {error && (
-              <div className="mb-4 p-2.5 rounded-xl bg-red-500/15 border border-red-500/30 text-xs font-mono text-red-300 text-center animate-shake">
+              <div className="mb-4 p-2.5 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-300 text-center animate-shake">
                 {error}
               </div>
             )}
@@ -289,7 +284,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ defaultTab = 'login' }) =>
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Meenakshi Sundaram"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-sky-400/25 bg-[#060E1D] text-slate-100 text-sm focus:outline-none focus:border-[#0070FF]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-white/10 bg-[#060E1D] text-slate-100 text-sm focus:outline-none focus:border-[#0070FF] transition-colors"
                     />
                   </div>
                 )}
@@ -304,7 +299,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ defaultTab = 'login' }) =>
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     placeholder={mode === 'login' ? 'resident@octus.demo' : 'resident@example.com'}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-sky-400/25 bg-[#060E1D] text-slate-100 text-sm focus:outline-none focus:border-[#0070FF]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-white/10 bg-[#060E1D] text-slate-100 text-sm focus:outline-none focus:border-[#0070FF] transition-colors"
                   />
                 </div>
 
@@ -317,7 +312,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ defaultTab = 'login' }) =>
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter password"
-                      className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-sky-400/25 bg-[#060E1D] text-slate-100 text-sm focus:outline-none focus:border-[#0070FF]"
+                      className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-white/10 bg-[#060E1D] text-slate-100 text-sm focus:outline-none focus:border-[#0070FF] transition-colors"
                     />
                     <button
                       type="button"
@@ -329,7 +324,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ defaultTab = 'login' }) =>
                   </div>
                 </div>
 
-                {/* Primary Dark Pill Button */}
+                {/* Primary Pill Button */}
                 <button
                   type="submit"
                   disabled={busy}
@@ -341,15 +336,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ defaultTab = 'login' }) =>
             </div>
 
             {/* Fast Demo Buttons */}
-            <div className="mt-4 pt-4 border-t border-sky-400/15">
+            <div className="mt-4 pt-4 border-t border-white/10">
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => handleDemo('household')}
-                  className="py-2 px-3 rounded-full bg-[#060E1C] border border-sky-400/20 hover:border-sky-400/50 hover:bg-[#0c1a2e] text-slate-200 text-xs font-medium flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="py-2 px-3 rounded-full bg-[#060E1C] border border-white/10 hover:border-white/30 hover:bg-[#0c1a2e] text-slate-200 text-xs font-medium flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm group"
                 >
-                  <User className="w-3.5 h-3.5 text-[#00E5D4]" />
+                  <User className="w-3.5 h-3.5 text-[#00E5D4] group-hover:scale-110 transition-transform" />
                   <span>Resident</span>
                 </button>
 
@@ -357,9 +352,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ defaultTab = 'login' }) =>
                   type="button"
                   disabled={busy}
                   onClick={() => handleDemo('authority')}
-                  className="py-2 px-3 rounded-full bg-[#060E1C] border border-amber-400/20 hover:border-amber-400/50 hover:bg-[#1a1508] text-slate-200 text-xs font-medium flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="py-2 px-3 rounded-full bg-[#060E1C] border border-white/10 hover:border-white/30 hover:bg-[#1a1508] text-slate-200 text-xs font-medium flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm group"
                 >
-                  <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
                   <span>Authority</span>
                 </button>
               </div>

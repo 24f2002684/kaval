@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useState } from 'react';
-import { CloudRain, Wind, Waves, Radio, Activity } from 'lucide-react';
+import { CloudRain, Wind, Waves, Radio, RefreshCw } from 'lucide-react';
 import { api } from '../../services/api';
 import { SimulationState } from '../../types';
 import { LeafletMap } from '../../components/LeafletMap';
@@ -7,60 +7,51 @@ import { LoadingState } from '../../components/LoadingState';
 
 export const RegionalMonitoringPage: React.FC = () => {
   const [sim, setSim] = useState<SimulationState | null>(null);
-  const [switching, setSwitching] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const load = () => {
-    api.get<{ simulation: SimulationState }>('/monitoring/live').then((r) => setSim(r.simulation)).catch(() => {});
+  const load = async () => {
+    setRefreshing(true);
+    try {
+      const r = await api.get<{ simulation: SimulationState }>('/monitoring/live');
+      setSim(r.simulation);
+    } catch {
+      // ignore transient errors
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   useEffect(() => {
     load();
   }, []);
 
-  const changeScenario = async (scenario: string) => {
-    setSwitching(true);
-    try {
-      await api.post('/monitoring/scenario', { scenario });
-      load();
-    } finally {
-      setSwitching(false);
-    }
-  };
-
   if (!sim) {
-    return <LoadingState message="Loading Regional Disaster Telemetry..." subtext="Syncing cyclone trajectory and gauge sensors" />;
+    return <LoadingState message="Loading Regional Disaster Telemetry..." subtext="Syncing IDRN, Open-Meteo weather & GloFAS river gauges" />;
   }
 
   return (
     <div className="space-y-6 animate-page-switch">
-      {/* Prototype Scenario Bar */}
+      {/* Live Regional Monitoring Header */}
       <div className="telemetry-card rounded-2xl p-6 shadow-glass-md flex flex-wrap items-center justify-between gap-4">
         <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
         <div>
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#00E5D4] animate-pulse" />
-            <h2 className="text-lg font-bold text-white tracking-tight">Regional Disaster Monitoring (Command Control)</h2>
+            <h2 className="text-lg font-bold text-white tracking-tight">Regional Disaster Monitoring (Live IDRN &amp; Open-Meteo)</h2>
           </div>
           <p className="text-xs font-mono text-slate-400 mt-1">
-            Trigger simulated meteorological scenarios to observe instant household-level risk escalation.
+            Automated district-level meteorological, river discharge, and IDRN resource telemetry.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {(['normal', 'cyclone_watch', 'severe_flood', 'all_clear'] as const).map((sc) => (
-            <button
-              key={sc}
-              disabled={switching}
-              onClick={() => changeScenario(sc)}
-              className={`btn-telemetry px-3.5 py-2 rounded-xl text-xs font-mono font-bold capitalize border transition-all cursor-pointer ${
-                sim.activeScenario === sc
-                  ? 'bg-[#0070FF] text-white border-sky-400 shadow-[0_0_16px_rgba(0,112,255,0.4)] scale-[1.02]'
-                  : 'bg-[#060E1C] text-slate-300 border-sky-400/20 hover:border-sky-400/40 hover:bg-[#0c1a2e]'
-              }`}
-            >
-              {sc.replace('_', ' ')}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          disabled={refreshing}
+          onClick={load}
+          className="btn-telemetry px-4 py-2 rounded-xl text-xs font-mono font-bold bg-[#0070FF] hover:bg-[#0EA5E9] text-white border border-sky-400/50 shadow-[0_0_16px_rgba(0,112,255,0.4)] flex items-center gap-2 cursor-pointer disabled:opacity-60"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          <span>{refreshing ? 'Syncing Live...' : 'Refresh Live Telemetry'}</span>
+        </button>
       </div>
 
       {/* 3 Telemetry Metrics */}

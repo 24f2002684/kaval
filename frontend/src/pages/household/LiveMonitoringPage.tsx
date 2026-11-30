@@ -42,36 +42,40 @@ export const LiveMonitoringPage: React.FC = () => {
   const [switching, setSwitching] = useState(false);
   const [chartView, setChartView] = useState<'both' | 'rainfall' | 'wind'>('both');
 
-  const loadData = () => {
-    const lat = household?.coordinates.lat || 12.9781;
-    const lng = household?.coordinates.lng || 80.2202;
-    api.get<LiveResponse>(`/monitoring/live?lat=${lat}&lng=${lng}`).then(setData).catch(() => {});
+  const loadData = async () => {
+    const lat = household?.coordinates.lat || 17.4447;
+    const lng = household?.coordinates.lng || 78.4664;
+    try {
+      const res = await api.get<LiveResponse>(`/monitoring/live?lat=${lat}&lng=${lng}`);
+      setData(res);
+    } catch {
+      // ignore transient errors
+    }
   };
 
   useEffect(() => {
     loadData();
-  }, [household?._id]);
+  }, [household?._id, household?.coordinates?.lat, household?.coordinates?.lng]);
 
-  const switchScenario = async (scenario: string) => {
+  const handleRefreshTelemetry = async () => {
     setSwitching(true);
     try {
-      await api.post('/monitoring/scenario', { scenario });
+      await loadData();
       await refreshProfile();
-      loadData();
     } finally {
       setSwitching(false);
     }
   };
 
   if (!data) {
-    return <LoadingState message="Loading Live Flood & Cyclone Telemetry..." subtext="Fetching Open-Meteo weather & regional radar track" />;
+    return <LoadingState message="Loading Live Flood & Cyclone Telemetry..." subtext="Fetching Open-Meteo weather, GloFAS river discharge & IDRN data" />;
   }
 
   const { weather, simulation, rainfallSeries, householdPrediction, updatedAt } = data;
 
   return (
     <div className="space-y-6 animate-page-switch">
-      {/* CarbonIQ Scenario Controller Bar */}
+      {/* Live Automated Telemetry & IDRN Feed Bar */}
       <div className="telemetry-card rounded-2xl p-5 shadow-glass-md flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Specular Top Rim */}
         <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
@@ -80,35 +84,25 @@ export const LiveMonitoringPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#00E5D4] animate-pulse shadow-[0_0_8px_#00E5D4]" />
             <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-300">
-              Prototype Simulation Control (Live Engine)
+              Automated Live Telemetry &amp; IDRN Alert Engine
             </span>
           </div>
           <div className="text-xs text-slate-400 font-mono mt-1">
-            Feed: <strong className="text-sky-300">{weather.source}</strong> &bull; Synced: {new Date(updatedAt).toLocaleTimeString()}
+            Feed: <strong className="text-sky-300">{weather.source}</strong> &bull; Locality:{' '}
+            <strong className="text-[#00E5D4]">{household?.address?.locality || 'Begumpet'}</strong> &bull; Synced:{' '}
+            {new Date(updatedAt).toLocaleTimeString()}
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {[
-            { id: 'normal', label: 'Normal (Green)', color: 'border-emerald-500/40 text-emerald-300' },
-            { id: 'cyclone_watch', label: 'Cyclone Watch (Orange)', color: 'border-amber-500/40 text-amber-300' },
-            { id: 'severe_flood', label: 'Severe Flood (Red)', color: 'border-red-500/40 text-red-300' },
-            { id: 'all_clear', label: 'All Clear (Green)', color: 'border-teal-500/40 text-teal-300' },
-          ].map((s) => (
-            <button
-              key={s.id}
-              disabled={switching}
-              onClick={() => switchScenario(s.id)}
-              className={`btn-telemetry px-3 py-1.5 rounded-xl text-xs font-mono font-semibold border transition-all cursor-pointer ${
-                simulation?.activeScenario === s.id
-                  ? 'bg-[#0070FF] text-white border-sky-400 shadow-[0_0_18px_rgba(0,112,255,0.45)] scale-[1.02]'
-                  : 'bg-[#060E1C] text-slate-300 border-sky-400/20 hover:border-sky-400/40 hover:bg-[#0c1a2e]'
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          disabled={switching}
+          onClick={handleRefreshTelemetry}
+          className="btn-telemetry px-4 py-2 rounded-xl text-xs font-mono font-bold bg-[#0070FF] hover:bg-[#0EA5E9] text-white border border-sky-400/50 shadow-[0_0_18px_rgba(0,112,255,0.4)] flex items-center gap-2 cursor-pointer disabled:opacity-60"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${switching ? 'animate-spin' : ''}`} />
+          <span>{switching ? 'Evaluating Live Data...' : 'Sync Live Telemetry'}</span>
+        </button>
       </div>
 
       {/* 4 CarbonIQ-Grade KPI Cards with Glowing Badges */}
@@ -288,14 +282,14 @@ export const LiveMonitoringPage: React.FC = () => {
           </div>
 
           <LeafletMap
-            center={[household?.coordinates.lat || 12.9781, household?.coordinates.lng || 80.2202]}
+            center={[household?.coordinates.lat || 17.4447, household?.coordinates.lng || 78.4664]}
             zoom={13}
             heightClass="h-72"
             markers={[
               {
                 id: 'home',
-                lat: household?.coordinates.lat || 12.9781,
-                lng: household?.coordinates.lng || 80.2202,
+                lat: household?.coordinates.lat || 17.4447,
+                lng: household?.coordinates.lng || 78.4664,
                 title: 'Your Household',
                 subtitle: `Risk: ${household?.currentRiskStage.toUpperCase()}`,
                 color: household?.currentRiskStage === 'red' ? 'red' : household?.currentRiskStage === 'orange' ? 'orange' : 'teal',

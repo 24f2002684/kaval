@@ -163,7 +163,7 @@ export const AuthorityOverviewPage: React.FC = () => {
             <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#00E5D4]" /> Accessible Shelters</span>
           </div>
         </div>
-        <LeafletMap center={[12.982, 80.225]} zoom={12} heightClass="h-96" markers={markers} />
+        <LeafletMap center={[17.415, 78.465]} zoom={11} heightClass="h-96" markers={markers} />
       </div>
 
       {/* Recent SOS & High-Risk Households */}

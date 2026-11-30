@@ -2,10 +2,16 @@ const express = require('express');
 const SmsMessage = require('../models/SmsMessage');
 const Household = require('../models/Household');
 const Shelter = require('../models/Shelter');
-const SimulationState = require('../models/SimulationState');
+const Alert = require('../models/Alert');
 const { requireAuth } = require('../middleware/auth');
 const { answerSmsAssistantWithGroq } = require('../services/groqService');
 const { rankSheltersForHousehold } = require('../services/assessmentService');
+const { fetchLiveWeather } = require('../services/weatherService');
+const {
+  fetchFloodTelemetry,
+  fetchIdrnDistrictData,
+  fetchSurroundingFeatures,
+} = require('../services/idrnService');
 
 const router = express.Router();
 
@@ -20,7 +26,7 @@ router.get('/history', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/sms/send
+// POST /api/sms/send — Gathers live surrounding telemetry + IDRN + household profile and reasons via Groq
 router.post('/send', requireAuth, async (req, res) => {
   try {
     const { text } = req.body;
@@ -34,21 +40,41 @@ router.post('/send', requireAuth, async (req, res) => {
     const shelters = await Shelter.find();
     const ranked = household ? rankSheltersForHousehold(household, shelters) : shelters;
     const nearestShelter = ranked[0] || null;
-    const simulation = await SimulationState.findOne({ key: 'global' });
+
+    const lat = household?.coordinates?.lat || 17.4447;
+    const lng = household?.coordinates?.lng || 78.4664;
+    const state = household?.address?.state || 'Telangana';
+    const district = household?.address?.district || household?.address?.city || 'Hyderabad';
+    const locality = household?.address?.locality || 'Begumpet';
+
+    // Gather all live surrounding data in parallel before handing to Groq for reasoning
+    const [weather, flood, idrn, surroundings, activeAlerts] = await Promise.all([
+      fetchLiveWeather(lat, lng),
+      fetchFloodTelemetry(lat, lng),
+      fetchIdrnDistrictData({ state, district, locality }),
+      fetchSurroundingFeatures(lat, lng, locality),
+      household
+        ? Alert.find({ householdId: household._id }).sort({ issuedAt: -1 }).limit(3)
+        : Promise.resolve([]),
+    ]);
 
     const userMsg = await SmsMessage.create({
       householdId: household?._id || null,
       mobile: household?.mobile || '+919840112233',
       sender: 'user',
       text: text.trim(),
-      isSimulated: true,
+      isSimulated: false,
     });
 
     const ai = await answerSmsAssistantWithGroq({
       message: text.trim(),
       household,
       nearestShelter,
-      simulation,
+      weather,
+      flood,
+      idrn,
+      surroundings,
+      activeAlerts,
     });
 
     const systemMsg = await SmsMessage.create({
@@ -57,7 +83,7 @@ router.post('/send', requireAuth, async (req, res) => {
       sender: 'system',
       text: ai.reply,
       intent: ai.intent,
-      isSimulated: true,
+      isSimulated: false,
     });
 
     return res.status(201).json({

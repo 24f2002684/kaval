@@ -19,11 +19,11 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [household, setHousehold] = useState<Household | null>(null);
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem('kaval_token'));
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem('octus_token') || localStorage.getItem('kaval_token'));
   const [loading, setLoading] = useState<boolean>(true);
 
   const refreshProfile = async () => {
-    const t = localStorage.getItem('kaval_token');
+    const t = localStorage.getItem('octus_token') || localStorage.getItem('kaval_token');
     if (!t) {
       setLoading(false);
       return;
@@ -40,6 +40,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       setHousehold(data.household || null);
     } catch {
+      localStorage.removeItem('octus_token');
       localStorage.removeItem('kaval_token');
       setToken(null);
       setUser(null);
@@ -54,7 +55,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const setSession = (newToken: string, newUser: User, newHousehold: Household | null = null) => {
-    localStorage.setItem('kaval_token', newToken);
+    localStorage.setItem('octus_token', newToken);
     setToken(newToken);
     setUser(newUser);
     if (newHousehold !== undefined) {
@@ -76,6 +77,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    localStorage.removeItem('octus_token');
     localStorage.removeItem('kaval_token');
     setToken(null);
     setUser(null);

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, AlertTriangle, Siren, CheckCircle2, Navigation, ArrowRight } from 'lucide-react';
+import { Users, AlertTriangle, Siren, CheckCircle2, Navigation, ArrowRight, ShieldAlert, Radio } from 'lucide-react';
 import { api } from '../../services/api';
 import { Household, Shelter, SimulationState, SosRequest } from '../../types';
 import { LeafletMap, MapMarker } from '../../components/LeafletMap';
 import { RiskBadge } from '../../components/RiskBadge';
+import { LoadingState } from '../../components/LoadingState';
 
 interface OverviewResponse {
   stats: {
@@ -34,7 +35,7 @@ export const AuthorityOverviewPage: React.FC = () => {
   }, []);
 
   if (!data) {
-    return <div className="p-8 bg-white rounded-2xl border border-slate-200 text-sm text-slate-500">Loading authority command overview...</div>;
+    return <LoadingState message="Loading Command Overview..." subtext="Aggregating registered households, SOS tickets, and shelters" />;
   }
 
   const { stats, households, sosRequests, shelters, simulation } = data;
@@ -69,116 +70,175 @@ export const AuthorityOverviewPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6">
-      {/* KPI Cards */}
+    <div className="space-y-6 animate-page-switch">
+      {/* 4 CarbonIQ-Grade KPI Cards */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Registered Households</span>
-            <Users className="w-4 h-4 text-navy-900" />
+        {/* Card 1: Registered Households */}
+        <div className="telemetry-card rounded-2xl p-5 shadow-glass-sm group">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/80 to-transparent" />
+          <div className="flex items-center justify-between text-xs font-mono text-slate-400">
+            <span className="uppercase tracking-wider">Registered Households</span>
+            <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400">
+              <Users className="w-4 h-4" />
+            </div>
           </div>
-          <div className="text-2xl font-bold text-navy-900 mt-2">{stats.totalHouseholds}</div>
-          <div className="text-xs text-slate-500 mt-1">{stats.underActiveAlert} under active alert</div>
+          <div className="text-3xl font-black font-mono text-white mt-2 tracking-tight">
+            {stats.totalHouseholds}
+          </div>
+          <div className="text-xs font-mono text-slate-400 mt-2 flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse" />
+            <span>{stats.underActiveAlert} under active alert</span>
+          </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>High-Risk Households</span>
-            <AlertTriangle className="w-4 h-4 text-orange-600" />
+        {/* Card 2: High Risk */}
+        <div className="telemetry-card rounded-2xl p-5 shadow-glass-sm group">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-orange-400/80 to-transparent" />
+          <div className="flex items-center justify-between text-xs font-mono text-slate-400">
+            <span className="uppercase tracking-wider">High-Risk Dwellings</span>
+            <div className="w-8 h-8 rounded-xl bg-orange-500/15 border border-orange-400/30 flex items-center justify-center text-orange-400">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
           </div>
-          <div className="text-2xl font-bold text-orange-700 mt-2">{stats.highRiskHouseholds}</div>
-          <div className="text-xs text-slate-500 mt-1">Orange &amp; Red stages</div>
+          <div className="text-3xl font-black font-mono text-orange-400 mt-2 tracking-tight">
+            {stats.highRiskHouseholds}
+          </div>
+          <div className="text-xs font-mono text-slate-400 mt-2">
+            Orange &amp; Red stages prioritized
+          </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Requiring Evacuation</span>
-            <Navigation className="w-4 h-4 text-teal-deep" />
+        {/* Card 3: Evacuation Queue */}
+        <div className="telemetry-card rounded-2xl p-5 shadow-glass-sm group">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
+          <div className="flex items-center justify-between text-xs font-mono text-slate-400">
+            <span className="uppercase tracking-wider">Requiring Evacuation</span>
+            <div className="w-8 h-8 rounded-xl bg-teal-500/15 border border-[#00E5D4]/30 flex items-center justify-center text-[#00E5D4]">
+              <Navigation className="w-4 h-4" />
+            </div>
           </div>
-          <div className="text-2xl font-bold text-navy-900 mt-2">{stats.requiringEvacuation}</div>
-          <div className="text-xs text-slate-500 mt-1">Preparing / Evacuating / Assist</div>
+          <div className="text-3xl font-black font-mono text-white mt-2 tracking-tight">
+            {stats.requiringEvacuation}
+          </div>
+          <div className="text-xs font-mono text-slate-400 mt-2">
+            Preparing / Transit / Assisted
+          </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-red-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Emergency SOS Requests</span>
-            <Siren className="w-4 h-4 text-red-600" />
+        {/* Card 4: SOS Requests */}
+        <div className="telemetry-card rounded-2xl p-5 shadow-glass-sm group border-red-500/35">
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-red-500/80 to-transparent" />
+          <div className="flex items-center justify-between text-xs font-mono text-slate-400">
+            <span className="uppercase tracking-wider">Active SOS Requests</span>
+            <div className="w-8 h-8 rounded-xl bg-red-500/15 border border-red-500/35 flex items-center justify-center text-red-400 shadow-[0_0_12px_rgba(239,68,68,0.3)]">
+              <Siren className="w-4 h-4 animate-pulse" />
+            </div>
           </div>
-          <div className="text-2xl font-bold text-red-700 mt-2">
-            {stats.totalSos} <span className="text-xs font-normal text-slate-500">({stats.pendingSos} pending)</span>
+          <div className="text-3xl font-black font-mono text-red-300 mt-2 tracking-tight">
+            {stats.totalSos} <span className="text-xs font-mono font-normal text-slate-400">({stats.pendingSos} pending)</span>
           </div>
-          <div className="text-xs text-emerald-700 mt-1 flex items-center gap-1">
+          <div className="text-xs font-mono text-emerald-400 mt-2 flex items-center gap-1.5">
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>{stats.resolvedSos} resolved</span>
+            <span>{stats.resolvedSos} resolved rescues</span>
           </div>
         </div>
       </div>
 
-      {/* Geographical Emergency Map */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Geographical Emergency Map Section */}
+      <div className="telemetry-card rounded-2xl p-6 shadow-glass-md space-y-4">
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-navy-900">Geographical Emergency Monitoring Map</h2>
-            <p className="text-xs text-slate-500">
-              Scenario: <strong className="capitalize">{simulation?.activeScenario.replace('_', ' ')}</strong> • Rainfall: {simulation?.rainfallMmHr} mm/hr • Wind: {simulation?.windSpeedKmh} km/h (Demo)
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#00E5D4] animate-pulse" />
+              <h2 className="text-base font-bold text-white">Geographical Emergency Monitoring Map</h2>
+            </div>
+            <p className="text-xs font-mono text-slate-400 mt-1">
+              Active Scenario: <strong className="text-sky-300 capitalize">{simulation?.activeScenario.replace('_', ' ')}</strong> &bull; Rain: {simulation?.rainfallMmHr} mm/hr &bull; Wind: {simulation?.windSpeedKmh} km/h
             </p>
           </div>
-          <div className="flex flex-wrap gap-3 text-xs text-slate-600">
-            <span>Red: High Risk / SOS</span>
-            <span>Orange: Elevated</span>
-            <span>Teal: Shelters</span>
+          <div className="flex flex-wrap gap-3 text-xs font-mono text-slate-300">
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-500" /> High Risk / SOS</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-500" /> Watch / Prepare</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#00E5D4]" /> Accessible Shelters</span>
           </div>
         </div>
-        <LeafletMap center={[12.982, 80.225]} zoom={12} heightClass="h-96" markers={markers} />
+        <LeafletMap center={[17.415, 78.465]} zoom={11} heightClass="h-96" markers={markers} />
       </div>
 
       {/* Recent SOS & High-Risk Households */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-navy-900 text-sm">Active SOS Requests</h3>
-            <Link to="/authority/sos" className="text-xs font-semibold text-teal-deep hover:underline flex items-center gap-1">
-              <span>Manage All</span>
+        <div className="telemetry-card rounded-2xl p-6 shadow-glass-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-sky-400/15 pb-2.5">
+            <h3 className="font-bold text-white text-sm flex items-center gap-2">
+              <Siren className="w-4 h-4 text-red-500 animate-pulse" />
+              <span>Active Emergency SOS Queue</span>
+            </h3>
+            <Link to="/authority/sos" className="text-xs font-mono text-sky-400 hover:text-white flex items-center gap-1">
+              <span>View All ({sosRequests.length})</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
           <div className="space-y-2.5">
-            {sosRequests.slice(0, 4).map((s) => (
-              <Link
-                key={s._id}
-                to={`/authority/sos/${s._id}`}
-                className="block p-3.5 rounded-xl border border-slate-200 hover:border-navy-900 bg-slate-50 transition-colors"
+            {sosRequests.filter((s) => s.status !== 'resolved').slice(0, 4).map((sos) => (
+              <div
+                key={sos._id}
+                className="p-3.5 rounded-xl bg-[#060E1C] border border-red-500/25 flex items-center justify-between gap-3 text-xs"
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-xs text-navy-900">{s.ticketId} — {s.headName}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-white border border-slate-300 text-[11px] font-semibold capitalize">
-                    {s.status.replace('_', ' ')}
-                  </span>
+                <div>
+                  <div className="font-bold text-white flex items-center gap-2">
+                    <span>{sos.ticketId}: {sos.headName}</span>
+                    <span className="px-2 py-0.5 rounded-md bg-red-500/15 border border-red-500/30 text-red-300 font-mono text-[10px]">
+                      {sos.emergencyType.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <div className="text-slate-400 font-mono mt-0.5">
+                    Occupants: {sos.peopleCount} &bull; {sos.location.address}
+                  </div>
                 </div>
-                <div className="text-xs text-slate-600 mt-1">{s.location.address}</div>
-              </Link>
+                <Link
+                  to={`/authority/sos/${sos._id}`}
+                  className="btn-telemetry px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-mono font-bold text-[11px] shrink-0"
+                >
+                  Dispatch
+                </Link>
+              </div>
             ))}
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-navy-900 text-sm">Highest-Risk Households</h3>
-            <Link to="/authority/affected" className="text-xs font-semibold text-teal-deep hover:underline flex items-center gap-1">
+        <div className="telemetry-card rounded-2xl p-6 shadow-glass-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-sky-400/15 pb-2.5">
+            <h3 className="font-bold text-white text-sm flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-orange-400" />
+              <span>Top High-Risk Households</span>
+            </h3>
+            <Link to="/authority/affected" className="text-xs font-mono text-sky-400 hover:text-white flex items-center gap-1">
               <span>View Affected</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
           <div className="space-y-2.5">
-            {households.slice(0, 4).map((h) => (
-              <div key={h._id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-                <div>
-                  <div className="font-semibold text-sm text-navy-900">{h.headName} ({h.registrationId})</div>
-                  <div className="text-xs text-slate-500">{h.address.locality} • Score {h.riskScore}/100</div>
+            {households
+              .filter((h) => h.currentRiskStage === 'red' || h.currentRiskStage === 'orange')
+              .slice(0, 4)
+              .map((hh) => (
+                <div
+                  key={hh._id}
+                  className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/15 flex items-center justify-between gap-3 text-xs"
+                >
+                  <div>
+                    <div className="font-bold text-white flex items-center gap-2">
+                      <span>{hh.headName}</span>
+                      <span className="font-mono text-[10px] text-sky-300">({hh.registrationId})</span>
+                    </div>
+                    <div className="text-slate-400 font-mono mt-0.5">
+                      {hh.address.locality} &bull; {hh.currentOccupantCount} occupants
+                    </div>
+                  </div>
+                  <RiskBadge stage={hh.currentRiskStage} compact />
                 </div>
-                <RiskBadge stage={h.currentRiskStage} compact />
-              </div>
-            ))}
+              ))}
           </div>
         </div>
       </div>

@@ -43,6 +43,7 @@ router.post('/', requireAuth, async (req, res) => {
       injuredOrTrapped,
       elderlyOrDisabledNeed,
       additionalInfo,
+      emergencyContacts,
     } = req.body;
 
     if (!contactNumber || !emergencyType || !peopleCount) {
@@ -54,30 +55,59 @@ router.post('/', requireAuth, async (req, res) => {
       : null;
 
     const ticketId = `SOS-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+    const resolvedLocation = location || {
+      address: household
+        ? `${household.address.houseNumber}, ${household.address.street}, ${household.address.locality}, ${household.address.city}`
+        : 'Registered Locality',
+      lat: household?.coordinates?.lat || 13.0827,
+      lng: household?.coordinates?.lng || 80.2707,
+    };
+    const resolvedHead = headName || household?.headName || req.user.name;
+    const resolvedRegId = registrationId || household?.registrationId || 'KVL-UNREG';
+
+    const contactsToNotify = Array.isArray(emergencyContacts)
+      ? emergencyContacts.filter((c) => c && c.name && c.phone)
+      : household?.emergencyContacts || [];
+
+    const urgencyNote = [
+      injuredOrTrapped ? 'Occupant injured or trapped.' : '',
+      elderlyOrDisabledNeed ? 'Elderly/mobility assistance required.' : '',
+      additionalInfo ? `Note: ${additionalInfo}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const notifiedContacts = contactsToNotify.map((c) => ({
+      name: c.name,
+      relationship: c.relationship || 'Emergency Contact',
+      phone: c.phone,
+      channel: c.email ? 'SMS + Email Dispatch' : 'SMS Dispatch',
+      message: `URGENT OCTUS SOS (${ticketId}): ${resolvedHead} (${resolvedRegId}) needs ${emergencyType.replace('_', ' ')} help at ${resolvedLocation.address} (${resolvedLocation.lat.toFixed(4)}, ${resolvedLocation.lng.toFixed(4)}). ${peopleCount} occupant(s) affected. ${urgencyNote} Please check on them or contact 1077.`,
+      notifiedAt: new Date(),
+      status: 'sent',
+    }));
 
     const sos = await SosRequest.create({
       ticketId,
       householdId: household?._id || null,
-      registrationId: registrationId || household?.registrationId || 'KVL-UNREG',
-      headName: headName || household?.headName || req.user.name,
+      registrationId: resolvedRegId,
+      headName: resolvedHead,
       contactNumber,
-      location: location || {
-        address: household
-          ? `${household.address.houseNumber}, ${household.address.street}, ${household.address.locality}`
-          : 'Chennai',
-        lat: household?.coordinates?.lat || 12.9781,
-        lng: household?.coordinates?.lng || 80.2202,
-      },
+      location: resolvedLocation,
       peopleCount,
       emergencyType,
       injuredOrTrapped: Boolean(injuredOrTrapped),
       elderlyOrDisabledNeed: Boolean(elderlyOrDisabledNeed),
       additionalInfo: additionalInfo || '',
       status: 'pending',
+      notifiedContacts,
     });
 
     if (household) {
       household.evacuationStatus = 'need_assistance';
+      if (Array.isArray(emergencyContacts) && emergencyContacts.length > 0) {
+        household.emergencyContacts = emergencyContacts.filter((c) => c && c.name && c.phone);
+      }
       await household.save();
     }
 

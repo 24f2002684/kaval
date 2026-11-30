@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 
 function signToken(user) {
-  const secret = process.env.JWT_SECRET || 'kaval_dev_secret_change_me';
+  const secret = process.env.JWT_SECRET || 'octus_dev_secret_change_me';
   const expiresIn = process.env.JWT_EXPIRES_IN || '7d';
   return jwt.sign(
     {
@@ -23,7 +23,7 @@ function requireAuth(req, res, next) {
   }
 
   try {
-    const secret = process.env.JWT_SECRET || 'kaval_dev_secret_change_me';
+    const secret = process.env.JWT_SECRET || 'octus_dev_secret_change_me';
     const decoded = jwt.verify(token, secret);
     req.user = decoded;
     return next();

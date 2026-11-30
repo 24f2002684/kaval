@@ -22,24 +22,40 @@ async function callGroqWithFallback(payload) {
     return { ok: false, reason: 'NO_KEYS_CONFIGURED', data: null };
   }
 
+  const fallbackModels = ['llama-3.1-8b-instant', 'llama3-8b-8192', 'gemma2-9b-it'];
   let lastError = null;
   for (let i = 0; i < keys.length; i += 1) {
     const key = keys[i];
-    try {
-      const response = await axios.post(GROQ_ENDPOINT, payload, {
-        headers: {
-          Authorization: `Bearer ${key}`,
-          'Content-Type': 'application/json',
-        },
-        timeout: 20000,
-      });
-      const content = response.data?.choices?.[0]?.message?.content;
-      if (content) {
-        return { ok: true, keySlot: i + 1, data: content };
+    const modelsToTry =
+      payload.model && !payload.model.includes('llama-4-scout')
+        ? [payload.model, ...fallbackModels.filter((m) => m !== payload.model)]
+        : [payload.model];
+
+    for (const modelName of modelsToTry) {
+      try {
+        const response = await axios.post(
+          GROQ_ENDPOINT,
+          { ...payload, model: modelName },
+          {
+            headers: {
+              Authorization: `Bearer ${key}`,
+              'Content-Type': 'application/json',
+            },
+            timeout: 20000,
+          }
+        );
+        const content = response.data?.choices?.[0]?.message?.content;
+        if (content) {
+          return { ok: true, keySlot: i + 1, data: content };
+        }
+      } catch (err) {
+        lastError = err?.response?.data?.error?.message || err.message;
+        if (lastError && lastError.toLowerCase().includes('does not exist')) {
+          continue;
+        }
+        console.warn(`[Groq] Key slot ${i + 1} (${modelName}) failed: ${lastError}.`);
+        break;
       }
-    } catch (err) {
-      lastError = err?.response?.data?.error?.message || err.message;
-      console.warn(`[Groq] Key slot ${i + 1} failed: ${lastError}. Trying next key...`);
     }
   }
 
@@ -94,7 +110,7 @@ async function extractDocumentWithGroq({ base64Image, mimeType, fileName, rawHin
     });
   } else if (rawHintText) {
     groqResult = await callGroqWithFallback({
-      model: 'llama-3.3-70b-versatile',
+      model: 'llama-3.1-8b-instant',
       temperature: 0.1,
       messages: [
         { role: 'system', content: systemPrompt },
@@ -132,41 +148,60 @@ async function extractDocumentWithGroq({ base64Image, mimeType, fileName, rawHin
 }
 
 /**
- * Classify household flood/cyclone risk stage and generate plain-language explainable alert.
+ * Classify household flood/cyclone risk stage and generate plain-language explainable alert
+ * using live Open-Meteo Weather, GloFAS Flood, Elevation, and IDRN district data.
  */
-async function classifyHouseholdRiskWithGroq({ household, weather, simulation }) {
-  const vulnerableCount = (household.members || []).filter(
+async function classifyHouseholdRiskWithGroq({ household, weather, flood, idrn, liveEval }) {
+  const vulnerableMembers = (household.members || []).filter(
     (m) => m.age >= 65 || m.age <= 6 || m.requiresAssistance || m.mobilityStatus !== 'independent'
-  ).length;
+  );
 
   const prompt = {
     household: {
       locality: household.address?.locality,
-      elevationMeters: household.geographicalAssessment?.elevationMeters,
-      isLowLying: household.geographicalAssessment?.isLowLying,
+      city: household.address?.city,
+      district: household.address?.district,
+      elevationMeters: liveEval?.elevationMeters ?? household.geographicalAssessment?.elevationMeters,
+      isLowLying: liveEval?.isLowLying ?? household.geographicalAssessment?.isLowLying,
       drainageDistanceMeters: household.geographicalAssessment?.drainageDistanceMeters,
+      nearestRiver: household.geographicalAssessment?.nearestRiver,
       occupants: household.currentOccupantCount,
-      vulnerableCount,
+      vulnerableCount: vulnerableMembers.length,
     },
-    weather,
-    simulation: {
-      scenario: simulation.activeScenario,
-      rainfallMmHr: simulation.rainfallMmHr,
-      windSpeedKmh: simulation.windSpeedKmh,
-      riverLevelMeters: simulation.riverLevelMeters,
-      riverDangerMarkMeters: simulation.riverDangerMarkMeters,
+    liveWeather: {
+      source: weather?.source,
+      temperatureC: weather?.temperatureC,
+      rainfallMmHr: weather?.precipitationMm,
+      windSpeedKmh: weather?.windSpeedKmh,
+      windGustsKmh: weather?.windGustsKmh,
+      humidityPct: weather?.humidityPct,
+    },
+    liveFloodRiver: {
+      source: flood?.source,
+      riverDischargeM3s: flood?.riverDischargeM3s,
+      estimatedRiverMeters: flood?.estimatedRiverMeters,
+      dangerMarkMeters: flood?.dangerMarkMeters,
+    },
+    idrnDistrictResources: {
+      source: idrn?.source,
+      totalResources: idrn?.totalDistrictResources,
+      keyUnits: (idrn?.resources || []).slice(0, 3),
+    },
+    computedBaseline: {
+      stage: liveEval?.stage,
+      riskScore: liveEval?.riskScore,
     },
   };
 
   const groqResult = await callGroqWithFallback({
-    model: 'llama-3.3-70b-versatile',
+    model: 'llama-3.1-8b-instant',
     temperature: 0.2,
     messages: [
       {
         role: 'system',
         content:
-          'You are KAVAL, a household-level disaster risk classifier. Return ONLY JSON with: ' +
-          'stage ("green"|"yellow"|"orange"|"red"), riskScore (0-100), title, whatIsHappening, whyReceiving, potentialImpact, recommendedAction, evacuationRecommended (boolean). Use simple, clear language for ordinary residents.',
+          'You are OCTUS, a household-level disaster risk classifier powered by live meteorological, GloFAS river discharge, elevation, and IDRN data. Return ONLY JSON with: ' +
+          'stage ("green"|"yellow"|"orange"|"red"), riskScore (0-100), title, whatIsHappening, whyReceiving, potentialImpact, recommendedAction, evacuationRecommended (boolean). Base your assessment strictly on the live telemetry provided.',
       },
       { role: 'user', content: JSON.stringify(prompt) },
     ],
@@ -179,59 +214,46 @@ async function classifyHouseholdRiskWithGroq({ household, weather, simulation })
     }
   }
 
-  // Deterministic risk classification fallback
-  let stage = 'green';
-  let riskScore = 18;
-  if (simulation.activeScenario === 'severe_flood' || simulation.riverLevelMeters >= simulation.riverDangerMarkMeters) {
-    stage = 'red';
-    riskScore = 88;
-  } else if (
-    simulation.activeScenario === 'cyclone_watch' ||
-    (household.geographicalAssessment?.isLowLying && simulation.rainfallMmHr >= 35)
-  ) {
-    stage = 'orange';
-    riskScore = 71;
-  } else if (simulation.rainfallMmHr >= 15 || simulation.windSpeedKmh >= 45) {
-    stage = 'yellow';
-    riskScore = 44;
-  }
-
-  if (vulnerableCount > 0 && stage !== 'green') {
-    riskScore = Math.min(98, riskScore + 8);
-  }
+  const stage = liveEval?.stage || 'green';
+  const riskScore = liveEval?.riskScore ?? 18;
+  const rain = liveEval?.rainMmHr ?? weather?.precipitationMm ?? 0;
+  const wind = liveEval?.windKmh ?? weather?.windSpeedKmh ?? 15;
+  const river = liveEval?.riverMeters ?? flood?.estimatedRiverMeters ?? 2.4;
+  const elev = liveEval?.elevationMeters ?? household.geographicalAssessment?.elevationMeters ?? 4.2;
+  const locality = household.address?.locality || 'your locality';
 
   const stageMessages = {
     green: {
       title: 'Normal Conditions in Your Locality',
-      whatIsHappening: 'Weather and local drainage levels are within safe limits.',
-      whyReceiving: 'Routine continuous safety monitoring for your registered home.',
+      whatIsHappening: `Live telemetry shows ${rain} mm/hr rainfall and ${wind} km/h winds in ${locality}. River gauge is ${river}m.`,
+      whyReceiving: 'Automated continuous monitoring for your registered home.',
       potentialImpact: 'No immediate flood or cyclone threat to your household.',
-      recommendedAction: 'No evacuation needed. Keep emergency contacts updated.',
+      recommendedAction: 'No evacuation needed. Keep emergency contacts and supplies ready.',
       evacuationRecommended: false,
     },
     yellow: {
-      title: 'Developing Weather Threat Nearby',
-      whatIsHappening: `Moderate-to-heavy rainfall (${simulation.rainfallMmHr} mm/hr) is developing over ${household.address?.locality || 'your area'}.`,
-      whyReceiving: 'Your home sits near a stormwater drainage corridor that can fill quickly.',
-      potentialImpact: 'Minor waterlogging may occur on low-lying approach roads.',
-      recommendedAction: 'Charge phones, keep medicines and documents in a waterproof bag, and monitor updates.',
+      title: 'Developing Weather Advisory Nearby',
+      whatIsHappening: `Live sensors detect ${rain} mm/hr rainfall and ${wind} km/h winds near ${locality}.`,
+      whyReceiving: `Your home sits at ${elev}m elevation near ${household.geographicalAssessment?.drainageNetwork || 'local drains'}.`,
+      potentialImpact: 'Localized waterlogging may occur on low-lying approach roads.',
+      recommendedAction: 'Charge phones, keep medicines and documents waterproofed, and monitor updates.',
       evacuationRecommended: false,
     },
     orange: {
-      title: 'Elevated Flood & Cyclone Risk — Prepare to Evacuate',
-      whatIsHappening: `Heavy rainfall (${simulation.rainfallMmHr} mm/hr) and winds (${simulation.windSpeedKmh} km/h) are impacting ${household.address?.locality || 'your locality'}.`,
-      whyReceiving: `Your house is in a low-lying area (${household.geographicalAssessment?.elevationMeters || 4.2}m elevation) ${household.geographicalAssessment?.drainageDistanceMeters || 190}m from ${household.geographicalAssessment?.drainageNetwork || 'the main drain'}.`,
+      title: 'Elevated Flood & Storm Risk — Prepare Early',
+      whatIsHappening: `Heavy rainfall (${rain} mm/hr), winds (${wind} km/h), and river level (${river}m) are impacting ${locality}.`,
+      whyReceiving: `Your house is at ${elev}m elevation ${household.geographicalAssessment?.drainageDistanceMeters || 190}m from ${household.geographicalAssessment?.drainageNetwork || 'the main drain'}.`,
       potentialImpact: 'Drainage overflow could inundate ground-floor entryways and block nearby roads.',
       recommendedAction:
-        vulnerableCount > 0
+        vulnerableMembers.length > 0
           ? 'Prepare essential belongings and plan early assisted movement for elderly/vulnerable family members.'
           : 'Prepare essential belongings, secure ground-floor items, and stay ready to evacuate.',
       evacuationRecommended: true,
     },
     red: {
       title: 'Immediate Danger — Evacuate to Recommended Shelter Now',
-      whatIsHappening: `Severe inundation risk: river level (${simulation.riverLevelMeters}m) and sustained rainfall (${simulation.rainfallMmHr} mm/hr) exceed safe thresholds.`,
-      whyReceiving: 'Your registered home falls inside the active high-inundation zone and has vulnerable occupants.',
+      whatIsHappening: `Severe inundation risk in ${locality}: river gauge (${river}m) and rainfall (${rain} mm/hr) exceed safe thresholds.`,
+      whyReceiving: 'Your registered home is in an active high-inundation zone.',
       potentialImpact: 'Rapid water rise may cut off road access and flood ground-floor living spaces.',
       recommendedAction: 'Evacuate immediately using your assigned accessible route or trigger Emergency SOS if assistance is needed.',
       evacuationRecommended: true,
@@ -239,7 +261,7 @@ async function classifyHouseholdRiskWithGroq({ household, weather, simulation })
   };
 
   return {
-    provider: 'deterministic-risk-engine',
+    provider: 'live-telemetry-engine',
     stage,
     riskScore,
     ...stageMessages[stage],
@@ -247,30 +269,90 @@ async function classifyHouseholdRiskWithGroq({ household, weather, simulation })
 }
 
 /**
- * Answers citizen SMS queries concisely using Groq with fallback.
+ * Gathers all surrounding live telemetry, IDRN resources, terrain, and household context,
+ * and uses Groq to reason and explain clearly to the user what to do.
  */
-async function answerSmsAssistantWithGroq({ message, household, nearestShelter, simulation }) {
+async function answerSmsAssistantWithGroq({
+  message,
+  household,
+  nearestShelter,
+  weather,
+  flood,
+  idrn,
+  surroundings,
+  activeAlerts,
+}) {
+  const vulnerableMembers = (household?.members || [])
+    .filter((m) => m.age >= 65 || m.age <= 6 || m.requiresAssistance || m.mobilityStatus !== 'independent')
+    .map((m) => `${m.name} (${m.age}y, ${m.mobilityStatus}${m.medicalNeeds ? `, needs: ${m.medicalNeeds}` : ''})`);
+
   const context = {
-    headName: household?.headName || 'Resident',
-    locality: household?.address?.locality || 'your locality',
-    riskStage: (household?.currentRiskStage || 'orange').toUpperCase(),
-    scenario: simulation?.activeScenario || 'cyclone_watch',
-    rainfallMmHr: simulation?.rainfallMmHr || 44,
-    nearestShelter: nearestShelter
-      ? `${nearestShelter.name} (${nearestShelter.address})`
-      : 'Velachery Govt Higher Secondary School Relief Center',
+    household: {
+      headName: household?.headName || 'Resident',
+      address: `${household?.address?.houseNumber || ''}, ${household?.address?.street || ''}, ${household?.address?.locality || ''}, ${household?.address?.city || ''}, ${household?.address?.district || ''}, ${household?.address?.state || ''}`,
+      occupants: household?.currentOccupantCount || 1,
+      vulnerableMembers,
+    },
+    houseSurroundings: {
+      elevationMeters: household?.geographicalAssessment?.elevationMeters,
+      isLowLying: household?.geographicalAssessment?.isLowLying,
+      terrainType: household?.geographicalAssessment?.terrainType,
+      nearestWaterway: surroundings?.nearestWaterway || household?.geographicalAssessment?.nearestRiver,
+      drainageDistanceMeters: household?.geographicalAssessment?.drainageDistanceMeters,
+      nearbyRoads: surroundings?.nearbyRoads || household?.geographicalAssessment?.nearbyRoadsAndBridges,
+    },
+    liveTelemetry: {
+      riskStage: (household?.currentRiskStage || 'green').toUpperCase(),
+      riskScore: household?.riskScore,
+      rainfallMmHr: weather?.precipitationMm ?? 0,
+      windSpeedKmh: weather?.windSpeedKmh ?? 15,
+      windGustsKmh: weather?.windGustsKmh ?? 22,
+      temperatureC: weather?.temperatureC,
+      riverDischargeM3s: flood?.riverDischargeM3s,
+      estimatedRiverMeters: flood?.estimatedRiverMeters,
+      riverDangerMarkMeters: flood?.dangerMarkMeters,
+    },
+    idrnDistrictReadiness: {
+      portal: idrn?.portal || 'idrn.nidm.gov.in',
+      district: idrn?.district || household?.address?.district,
+      availableResources: (idrn?.resources || []).slice(0, 4),
+      emergencyHelplines: idrn?.emergencyContacts || { districtEoc: '1077', stateEmergency: '1070' },
+    },
+    recommendedShelter: nearestShelter
+      ? {
+          name: nearestShelter.name,
+          address: nearestShelter.address,
+          distanceKm: nearestShelter.distanceKm,
+          wheelchairAccessible: nearestShelter.wheelchairAccessible,
+          medicalSupport: nearestShelter.medicalSupport,
+          remainingSeats: nearestShelter.remainingSeats,
+        }
+      : null,
+    latestAlert: activeAlerts?.[0]
+      ? {
+          stage: activeAlerts[0].stage,
+          title: activeAlerts[0].title,
+          recommendedAction: activeAlerts[0].recommendedAction,
+        }
+      : null,
   };
 
   const groqResult = await callGroqWithFallback({
-    model: 'llama-3.3-70b-versatile',
-    temperature: 0.2,
+    model: 'llama-3.1-8b-instant',
+    temperature: 0.25,
     messages: [
       {
         role: 'system',
         content:
-          'You are the KAVAL SMS Emergency Assistant. Reply in plain text under 300 characters, clear for basic mobile phones and elderly users. Never invent live government orders; clearly reference the household context provided.',
+          'You are the OCTUS AI Disaster Assistant. When a resident asks a question, carefully reason over ALL live surrounding data provided: ' +
+          '(1) their exact house elevation, low-lying status, and nearby waterways/drains/roads, ' +
+          '(2) live weather (rainfall, wind) and river discharge levels, ' +
+          '(3) IDRN district emergency resources and helplines, ' +
+          '(4) their family members\' mobility/medical needs, and ' +
+          '(5) their best-matched accessible shelter. ' +
+          'Explain clearly, calmly, and practically what they should do right now in 2-4 concise sentences (under 480 characters) suitable for SMS/mobile reading.',
       },
-      { role: 'user', content: `Context: ${JSON.stringify(context)}\nUser SMS: "${message}"` },
+      { role: 'user', content: `Live Context: ${JSON.stringify(context)}\n\nResident Question: "${message}"` },
     ],
   });
 
@@ -278,48 +360,46 @@ async function answerSmsAssistantWithGroq({ message, household, nearestShelter, 
     return {
       provider: `groq-key-${groqResult.keySlot}`,
       reply: groqResult.data.trim(),
-      intent: 'ai_assisted',
+      intent: 'ai_reasoned',
     };
   }
 
   const lower = message.toLowerCase();
+  const rain = context.liveTelemetry.rainfallMmHr;
+  const locality = household?.address?.locality || 'your locality';
+  const shelterStr = nearestShelter
+    ? `${nearestShelter.name} (${nearestShelter.distanceKm} km away)`
+    : 'your nearest municipal relief shelter';
+
   if (lower.includes('carry') || lower.includes('take') || lower.includes('pack')) {
     return {
       provider: 'sms-rule-fallback',
       intent: 'packing_checklist',
-      reply:
-        'Carry essential medicines, drinking water, ration/ID cards, phone charger, torch, and dry clothing for your family. Keep documents in a waterproof pouch.',
+      reply: `Carry essential medicines${vulnerableMembers.length ? ' (especially for vulnerable members)' : ''}, drinking water, ID/ration cards in a waterproof pouch, phone charger, and torch.`,
     };
   }
   if (lower.includes('shelter') || lower.includes('where')) {
     return {
       provider: 'sms-rule-fallback',
       intent: 'nearest_shelter',
-      reply: `Your recommended accessible shelter is ${context.nearestShelter}. Ground-floor and medical support are available. Reply STATUS to update your move.`,
+      reply: `Your best-matched shelter is ${shelterStr}. ${nearestShelter?.wheelchairAccessible ? 'Wheelchair & ground-floor access available.' : ''} Call 1077 for district EOC transport.`,
     };
   }
   if (lower.includes('evacuate') || lower.includes('leave') || lower.includes('now')) {
-    const urgent = context.riskStage === 'RED' || context.riskStage === 'ORANGE';
+    const urgent = context.liveTelemetry.riskStage === 'RED' || context.liveTelemetry.riskStage === 'ORANGE';
     return {
       provider: 'sms-rule-fallback',
       intent: 'evacuation_advice',
       reply: urgent
-        ? `Your household is at ${context.riskStage} risk in ${context.locality}. Prepare to move to ${context.nearestShelter} early, especially for elderly members. Call SOS if you need transport.`
-        : `Your household is currently at ${context.riskStage} stage. Evacuation is not required right now, but stay alert to updates.`,
-    };
-  }
-  if (lower.includes('risk') || lower.includes('safe') || lower.includes('happening')) {
-    return {
-      provider: 'sms-rule-fallback',
-      intent: 'risk_status',
-      reply: `KAVAL Status for ${context.locality}: Stage ${context.riskStage}. Rainfall is ${context.rainfallMmHr} mm/hr (Demo). Low-lying drains are being monitored. Stay alert.`,
+        ? `At ${context.liveTelemetry.riskStage} stage in ${locality} (${rain} mm/hr rain, ${context.houseSurroundings.elevationMeters}m elev), move early to ${shelterStr}. Call 1077 or trigger SOS if you need transport.`
+        : `Your home in ${locality} is currently ${context.liveTelemetry.riskStage} (${rain} mm/hr rain). Evacuation is not required right now; keep monitoring updates.`,
     };
   }
 
   return {
     provider: 'sms-rule-fallback',
     intent: 'general',
-    reply: `KAVAL Alert (${context.riskStage}): ${context.locality} is under monitoring (${context.rainfallMmHr} mm/hr). Nearest shelter: ${context.nearestShelter}. Ask about risk, shelter, or what to carry.`,
+    reply: `OCTUS (${context.liveTelemetry.riskStage}) for ${locality}: ${rain} mm/hr rain, ${context.houseSurroundings.elevationMeters}m elevation, river ${context.liveTelemetry.estimatedRiverMeters}m. Nearest shelter: ${shelterStr}.`,
   };
 }
 

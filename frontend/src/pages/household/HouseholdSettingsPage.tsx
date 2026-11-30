@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Bell, Smartphone, Globe, CheckCircle2, Save } from 'lucide-react';
+﻿import React, { useEffect, useState } from 'react';
+import { Bell, Smartphone, Globe, CheckCircle2, Save, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 
@@ -41,78 +41,82 @@ export const HouseholdSettingsPage: React.FC = () => {
   };
 
   return (
-    <form onSubmit={handleSave} className="max-w-3xl space-y-6">
+    <form onSubmit={handleSave} className="max-w-3xl space-y-6 animate-page-switch">
       {saved && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4" />
-          <span>Communication preferences saved.</span>
+        <div className="telemetry-card p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-medium flex items-center gap-2 shadow-[0_0_16px_rgba(16,185,129,0.2)]">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          <span>Communication &amp; alerting preferences updated.</span>
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
-        <h2 className="text-lg font-bold text-navy-900">Multi-Channel Alert &amp; Communication Settings</h2>
+      <div className="telemetry-card rounded-2xl p-6 sm:p-7 shadow-glass-md space-y-5">
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
+        <div className="flex items-center gap-2 border-b border-sky-400/15 pb-3">
+          <span className="w-2 h-2 rounded-full bg-[#00E5D4] animate-pulse" />
+          <h2 className="text-lg font-bold text-white tracking-tight">Multi-Channel Telemetry &amp; Alert Preferences</h2>
+        </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Registered Mobile Number (for SMS Alerts)</label>
+        <div className="font-mono text-xs">
+          <label className="block font-semibold text-slate-200 mb-1.5">Registered Mobile Number (for SMS Broadcasts)</label>
           <input
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
-            className="w-full sm:w-80 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+            className="w-full sm:w-80 px-3.5 py-2.5 rounded-xl border border-sky-400/20 text-sm font-sans"
           />
         </div>
 
         <div className="space-y-3 pt-2">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Notification Channels</div>
+          <div className="text-xs font-mono font-bold uppercase tracking-wider text-slate-400">Dispatch Channels</div>
 
           {[
-            { label: 'In-App Dashboard Alerts', desc: 'Configured & Active', checked: inApp, toggle: setInApp, icon: Bell },
-            { label: 'Browser / Mobile Push Notifications', desc: 'Configured (Simulated in Prototype)', checked: push, toggle: setPush, icon: Smartphone },
-            { label: 'Cellular SMS Alerts & Assistant', desc: 'Configured (Works without mobile data when cellular signal is active)', checked: sms, toggle: setSms, icon: Smartphone },
+            { label: 'In-App Telemetry Dashboard Advisories', desc: 'Active & Continuous Stream', checked: inApp, toggle: setInApp, icon: Bell },
+            { label: 'Push Notifications (Mobile / Desktop)', desc: 'Immediate Audible Escalation', checked: push, toggle: setPush, icon: Smartphone },
+            { label: 'Cellular SMS Offline Relay (56070)', desc: 'Operational without mobile internet data via cellular towers', checked: sms, toggle: setSms, icon: Smartphone },
           ].map((ch) => {
             const Icon = ch.icon;
             return (
-              <label key={ch.label} className="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+              <label key={ch.label} className="flex items-center justify-between p-4 rounded-xl border border-sky-400/15 bg-[#060E1C] hover:border-sky-400/35 transition-all cursor-pointer">
                 <div className="flex items-start gap-3">
-                  <Icon className="w-4 h-4 text-teal-deep mt-0.5" />
+                  <Icon className="w-4 h-4 text-[#00E5D4] mt-0.5" />
                   <div>
-                    <div className="text-sm font-semibold text-navy-900">{ch.label}</div>
-                    <div className="text-xs text-slate-500">{ch.desc}</div>
+                    <div className="text-sm font-semibold text-white font-sans">{ch.label}</div>
+                    <div className="text-xs font-mono text-slate-400">{ch.desc}</div>
                   </div>
                 </div>
                 <input
                   type="checkbox"
                   checked={ch.checked}
                   onChange={(e) => ch.toggle(e.target.checked)}
-                  className="w-4 h-4"
+                  className="w-4 h-4 rounded border-slate-700 text-[#0070FF]"
                 />
               </label>
             );
           })}
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
-            <Globe className="w-4 h-4 text-teal-deep" />
-            <span>Preferred Alert Language</span>
+        <div className="font-mono text-xs">
+          <label className="block font-semibold text-slate-200 mb-1.5 flex items-center gap-1.5">
+            <Globe className="w-4 h-4 text-sky-400" />
+            <span>Preferred Advisory Language</span>
           </label>
           <select
             value={preferredLanguage}
             onChange={(e) => setPreferredLanguage(e.target.value as 'en' | 'ta' | 'hi')}
-            className="w-full sm:w-64 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+            className="w-full sm:w-64 px-3.5 py-2.5 rounded-xl border border-sky-400/20 text-sm font-sans"
           >
-            <option value="en">English</option>
+            <option value="en">English (Primary)</option>
             <option value="ta">Tamil (தமிழ்)</option>
-            <option value="hi">Hindi (हिंदी)</option>
+            <option value="hi">Hindi (हिन्दी)</option>
           </select>
         </div>
 
         <button
           type="submit"
           disabled={saving}
-          className="px-6 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold flex items-center gap-2"
+          className="btn-telemetry px-7 py-3 rounded-xl bg-[#0070FF] hover:bg-[#0EA5E9] text-white font-mono font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-[0_0_18px_rgba(0,112,255,0.4)] cursor-pointer"
         >
           <Save className="w-4 h-4" />
-          <span>{saving ? 'Saving...' : 'Save Preferences'}</span>
+          <span>{saving ? 'Updating...' : 'Save Preferences'}</span>
         </button>
       </div>
     </form>

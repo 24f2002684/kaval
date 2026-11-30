@@ -32,6 +32,20 @@ const sosRequestSchema = new mongoose.Schema(
     },
     assignedTeam: { type: String, default: '' },
     resolutionNotes: { type: String, default: '' },
+    notifiedContacts: {
+      type: [
+        {
+          name: String,
+          relationship: String,
+          phone: String,
+          channel: { type: String, default: 'SMS + Alert Dispatch' },
+          message: String,
+          notifiedAt: Date,
+          status: { type: String, default: 'sent' },
+        },
+      ],
+      default: [],
+    },
   },
   { timestamps: true }
 );

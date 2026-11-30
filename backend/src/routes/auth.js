@@ -59,8 +59,19 @@ router.post('/login', async (req, res) => {
     }
 
     const clean = identifier.trim();
+    const cleanLower = clean.toLowerCase();
+    const altEmail = cleanLower.includes('@octus.demo')
+      ? cleanLower.replace('@octus.demo', '@kaval.demo')
+      : cleanLower.includes('@kaval.demo')
+        ? cleanLower.replace('@kaval.demo', '@octus.demo')
+        : cleanLower;
+
     const user = await User.findOne({
-      $or: [{ email: clean.toLowerCase() }, { mobile: clean }],
+      $or: [
+        { email: cleanLower },
+        { email: altEmail },
+        { mobile: clean }
+      ],
     });
 
     if (!user) {
@@ -93,8 +104,9 @@ router.post('/login', async (req, res) => {
 router.post('/demo', async (req, res) => {
   try {
     const { role = 'household' } = req.body;
-    const email = role === 'authority' ? 'authority@kaval.demo' : 'resident@kaval.demo';
-    const user = await User.findOne({ email });
+    const emailOctus = role === 'authority' ? 'authority@octus.demo' : 'resident@octus.demo';
+    const emailKaval = role === 'authority' ? 'authority@kaval.demo' : 'resident@kaval.demo';
+    const user = await User.findOne({ email: { $in: [emailOctus, emailKaval] } });
     if (!user) {
       return res.status(404).json({ error: 'Demo user not seeded yet.' });
     }
@@ -125,6 +137,33 @@ router.get('/me', requireAuth, async (req, res) => {
     if (!user) return res.status(404).json({ error: 'User not found' });
     const household = user.householdId ? await Household.findById(user.householdId) : null;
     return res.json({ user, household });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/auth/change-password — Verify current password before setting new password
+router.post('/change-password', requireAuth, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Current password and new password are required.' });
+    }
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters.' });
+    }
+
+    const user = await User.findById(req.user.sub);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!valid) {
+      return res.status(401).json({ error: 'Current password is incorrect.' });
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    await user.save();
+    return res.json({ message: 'Password updated successfully.' });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

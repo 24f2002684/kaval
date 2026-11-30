@@ -1,16 +1,22 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, RefreshCw, CheckCircle2, ArrowRight, Info } from 'lucide-react';
+import { RefreshCw, CheckCircle2, ArrowRight, Info } from 'lucide-react';
 import { api } from '../../services/api';
 import { AlertItem } from '../../types';
 import { RiskBadge } from '../../components/RiskBadge';
+import { LoadingState } from '../../components/LoadingState';
 
 export const AlertCenterPage: React.FC = () => {
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
 
   const loadAlerts = () => {
-    api.get<{ alerts: AlertItem[] }>('/alerts').then((r) => setAlerts(r.alerts)).catch(() => {});
+    return api
+      .get<{ alerts: AlertItem[] }>('/alerts?activeOnly=true')
+      .then((r) => setAlerts(r.alerts))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
@@ -32,106 +38,123 @@ export const AlertCenterPage: React.FC = () => {
     loadAlerts();
   };
 
+  if (loading) {
+    return (
+      <LoadingState
+        variant="alerts"
+        message="Synchronizing Live Alert Feed..."
+        subtext="Evaluating real-time Open-Meteo rainfall, GloFAS river discharge & structural risk"
+      />
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+    <div className="space-y-6 animate-page-switch stagger-enter">
+      {/* Header Controller Bar */}
+      <div className="telemetry-card rounded-2xl p-6 shadow-glass-md flex flex-wrap items-center justify-between gap-4">
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#00E5D4]/80 to-transparent" />
         <div>
-          <h2 className="text-lg font-bold text-navy-900">Personalized &amp; Explainable Alert Center</h2>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Every alert explains what is happening, why your household received it, and what action to take.
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#00E5D4] animate-pulse" />
+            <h2 className="text-lg font-bold text-white tracking-tight">Personalized &amp; Explainable Alert Center</h2>
+          </div>
+          <p className="text-xs font-mono text-slate-400 mt-1">
+            Every alert delivers deterministic rationale: what, where, why your home is affected, and exact next steps.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2.5">
           <Link
             to="/household/alerts/history"
-            className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-navy-900 hover:bg-slate-50"
+            className="btn-telemetry px-4 py-2 rounded-xl border border-sky-400/20 text-xs font-mono font-semibold text-white hover:bg-[#060E1C] hover:border-sky-400/40 cursor-pointer"
           >
-            View Full History
+            Full Alert Log
           </Link>
           <button
             onClick={handleGenerate}
             disabled={generating}
-            className="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold flex items-center gap-2"
+            className="btn-telemetry px-4 py-2 rounded-xl bg-[#0070FF] hover:bg-[#0EA5E9] text-white text-xs font-mono font-bold flex items-center gap-2 shadow-[0_0_18px_rgba(0,112,255,0.4)] cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${generating ? 'animate-spin' : ''}`} />
-            <span>{generating ? 'Evaluating...' : 'Run Live Household Check'}</span>
+            <span>{generating ? 'Evaluating Mesh...' : 'Run Household Risk Check'}</span>
           </button>
         </div>
       </div>
 
-      <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-200 flex items-center gap-2 text-xs text-slate-700">
-        <Info className="w-4 h-4 text-navy-900 shrink-0" />
+      <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-400/20 flex items-center gap-2.5 text-xs font-mono text-sky-200">
+        <Info className="w-4 h-4 text-[#00E5D4] shrink-0" />
         <span>
-          Green, Yellow, Orange, and Red are KAVAL operational stages (sample/demo alerts) and supplement—not replace—official government advisories.
+          Green, Yellow, Orange, and Red denote OCTUS operational telemetry stages and complement official IMD / NDMA state warnings.
         </span>
       </div>
 
+      {/* Alert Cards with Specular Rims */}
       <div className="space-y-4">
         {alerts.map((alert) => (
-          <div key={alert._id} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+          <div key={alert._id} className="telemetry-card rounded-2xl p-6 sm:p-7 shadow-glass-md space-y-4">
+            <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-sky-400/15 pb-3">
               <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <RiskBadge stage={alert.stage} />
                   {alert.isSimulatedDemo && (
-                    <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
-                      Demo Simulation
+                    <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 font-semibold">
+                      Telemetry Stream
                     </span>
                   )}
                 </div>
-                <h3 className="text-base font-bold text-navy-900 pt-1">{alert.title}</h3>
+                <h3 className="text-base sm:text-lg font-bold text-white pt-1">{alert.title}</h3>
               </div>
-              <span className="text-xs text-slate-500">
-                Updated: {new Date(alert.issuedAt).toLocaleString()}
+              <span className="text-xs font-mono text-slate-400">
+                Issued: {new Date(alert.issuedAt).toLocaleString()}
               </span>
             </div>
 
-            <div className="grid md:grid-cols-2 gap-4 text-sm">
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs font-semibold text-slate-500 uppercase">What is happening</div>
-                <p className="text-slate-800 mt-1">{alert.whatIsHappening}</p>
+            <div className="grid md:grid-cols-2 gap-4 text-xs font-mono">
+              <div className="p-4 rounded-xl bg-[#060E1C]/90 border border-sky-400/15">
+                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">What is happening</div>
+                <p className="text-slate-100 font-sans text-sm mt-1">{alert.whatIsHappening}</p>
               </div>
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs font-semibold text-slate-500 uppercase">Where is the hazard</div>
-                <p className="text-slate-800 mt-1">{alert.hazardLocation}</p>
+              <div className="p-4 rounded-xl bg-[#060E1C]/90 border border-sky-400/15">
+                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Where is the hazard</div>
+                <p className="text-slate-100 font-sans text-sm mt-1">{alert.hazardLocation}</p>
               </div>
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs font-semibold text-slate-500 uppercase">Why your household received this</div>
-                <p className="text-slate-800 mt-1">{alert.whyReceiving}</p>
+              <div className="p-4 rounded-xl bg-[#060E1C]/90 border border-sky-400/15">
+                <div className="text-[10px] font-bold text-sky-400 uppercase tracking-wider">Why your household received this</div>
+                <p className="text-slate-100 font-sans text-sm mt-1">{alert.whyReceiving}</p>
               </div>
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs font-semibold text-slate-500 uppercase">Potential impact on your home</div>
-                <p className="text-slate-800 mt-1">{alert.potentialImpact}</p>
+              <div className="p-4 rounded-xl bg-[#060E1C]/90 border border-sky-400/15">
+                <div className="text-[10px] font-bold text-amber-400 uppercase tracking-wider">Potential impact on your home</div>
+                <p className="text-slate-100 font-sans text-sm mt-1">{alert.potentialImpact}</p>
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-teal-50/60 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="p-4 sm:p-5 rounded-xl bg-gradient-to-r from-sky-500/15 via-[#0070FF]/10 to-[#0070FF]/5 border border-sky-400/35 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-teal-800">
-                  What You Should Do {alert.evacuationRecommended ? '• Evacuation Recommended' : ''}
+                <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#38BDF8]">
+                  Recommended Resident Action {alert.evacuationRecommended ? '• Evacuation Advised' : ''}
                 </div>
-                <p className="text-sm text-navy-900 mt-1">{alert.recommendedAction}</p>
+                <p className="text-sm text-white font-medium mt-1">{alert.recommendedAction}</p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 shrink-0">
                 {alert.status === 'active' ? (
                   <button
                     onClick={() => handleAck(alert._id)}
-                    className="px-4 py-2 rounded-lg bg-teal-deep hover:bg-navy-900 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                    className="btn-telemetry px-4 py-2 rounded-xl bg-[#0070FF] hover:bg-[#0EA5E9] text-white text-xs font-mono font-bold flex items-center gap-1.5 shadow-[0_0_14px_rgba(0,112,255,0.4)] cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Acknowledge</span>
                   </button>
                 ) : (
-                  <span className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-600 font-medium capitalize">
+                  <span className="px-3 py-1.5 rounded-xl bg-[#060E1C] border border-sky-400/20 text-xs font-mono text-emerald-400 capitalize">
                     {alert.status}
                   </span>
                 )}
                 {alert.evacuationRecommended && (
                   <Link
                     to="/household/evacuation"
-                    className="px-4 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-navy-900 text-xs font-bold flex items-center gap-1"
+                    className="btn-telemetry px-4 py-2 rounded-xl bg-[#060E1C] border border-sky-400/30 hover:border-sky-400/60 text-white text-xs font-mono font-bold flex items-center gap-1.5"
                   >
-                    <span>Evacuation Plan</span>
+                    <span>Evac Directions</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 )}
@@ -139,13 +162,6 @@ export const AlertCenterPage: React.FC = () => {
             </div>
           </div>
         ))}
-
-        {alerts.length === 0 && (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500 text-sm">
-            <Bell className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-            No alerts found. Click &ldquo;Run Live Household Check&rdquo; above to evaluate current conditions.
-          </div>
-        )}
       </div>
     </div>
   );

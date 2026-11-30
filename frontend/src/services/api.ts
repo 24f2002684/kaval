@@ -1,7 +1,7 @@
 const API_BASE = '/api';
 
 function getToken(): string | null {
-  return localStorage.getItem('kaval_token');
+  return localStorage.getItem('octus_token') || localStorage.getItem('kaval_token');
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {

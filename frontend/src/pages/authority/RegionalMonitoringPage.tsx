@@ -129,6 +129,8 @@ export const RegionalMonitoringPage: React.FC = () => {
               coords: sim.cycloneTrack.map((p) => [p.lat, p.lng]),
               color: '#F97316',
               dashArray: '5,5',
+              label: 'Bay of Bengal Cyclone Trajectory',
+              description: 'Projected storm track & wind intensity corridor',
             },
           ]}
         />

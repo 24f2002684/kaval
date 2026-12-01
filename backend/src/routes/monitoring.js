@@ -1,6 +1,8 @@
 const express = require('express');
+const axios = require('axios');
 const Household = require('../models/Household');
 const Alert = require('../models/Alert');
+const Shelter = require('../models/Shelter');
 const { requireAuth } = require('../middleware/auth');
 const { fetchLiveWeather, geocodeAddress } = require('../services/weatherService');
 const {
@@ -10,6 +12,7 @@ const {
   evaluateLiveHouseholdRisk,
 } = require('../services/idrnService');
 const { classifyHouseholdRiskWithGroq } = require('../services/groqService');
+const { findCatalogDisastersByYear, haversineDistanceKm } = require('../services/assessmentService');
 
 const router = express.Router();
 
@@ -62,6 +65,9 @@ async function evaluateAndAutoAlert(household, { autoCreateAlert = true } = {}) 
     household.riskScore = prediction.riskScore ?? liveEval.riskScore;
     if (!household.safetyStatus) household.safetyStatus = {};
     household.safetyStatus.allClear = household.currentRiskStage === 'green';
+    if (household.currentRiskStage === 'green' && household.evacuationStatus === 'preparing') {
+      household.evacuationStatus = 'not_needed';
+    }
     await household.save();
 
     if (autoCreateAlert) {
@@ -194,6 +200,185 @@ router.post('/scenario', requireAuth, (req, res) => {
   return res.status(403).json({
     error: 'Manual alert simulation is disabled. Risk stages and alerts are automatically computed from live IDRN, Open-Meteo Weather, GloFAS Flood, and Elevation APIs.',
   });
+});
+
+const buildingRiskCache = new Map();
+
+async function fetchNearestWaterway(lat, lng) {
+  try {
+    const query = `[out:json][timeout:4];(way["waterway"~"river|stream|canal|drain"](around:900,${lat},${lng}););out center 5;`;
+    const resp = await axios.post('https://overpass-api.de/api/interpreter', query, {
+      headers: { 'Content-Type': 'text/plain' },
+      timeout: 3500,
+    });
+    const elements = resp.data?.elements || [];
+    let best = null;
+    for (const el of elements) {
+      const cLat = el.center?.lat;
+      const cLng = el.center?.lon;
+      if (typeof cLat !== 'number' || typeof cLng !== 'number') continue;
+      const distMeters = Math.round(haversineDistanceKm(lat, lng, cLat, cLng) * 1000);
+      if (!best || distMeters < best.distanceMeters) {
+        best = {
+          name: el.tags?.name || `${el.tags?.waterway || 'Stormwater'} Channel`,
+          type: el.tags?.waterway || 'drain',
+          distanceMeters: distMeters,
+        };
+      }
+    }
+    return best;
+  } catch {
+    return null;
+  }
+}
+
+// GET /api/monitoring/building-risk?lat=...&lng=...&height=...&areaSqm=...
+router.get('/building-risk', async (req, res) => {
+  const lat = Number(req.query.lat);
+  const lng = Number(req.query.lng);
+  const heightMeters = Math.max(3, Math.min(300, Number(req.query.height) || 10));
+  const areaSqm = Math.max(0, Math.round(Number(req.query.areaSqm) || 0));
+
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return res.status(400).json({ error: 'Valid lat and lng query parameters are required' });
+  }
+
+  const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)},${Math.round(heightMeters)}`;
+  const cached = buildingRiskCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < 5 * 60 * 1000) {
+    return res.json({ ...cached.data, cached: true });
+  }
+
+  try {
+    const [elevRes, weather, flood, waterway, shelters] = await Promise.all([
+      fetchElevation(lat, lng),
+      fetchLiveWeather(lat, lng),
+      fetchFloodTelemetry(lat, lng),
+      fetchNearestWaterway(lat, lng),
+      Shelter.find({ status: { $ne: 'closed' } }).limit(25).lean(),
+    ]);
+
+    const catalogByYear = findCatalogDisastersByYear(lat, lng);
+    const historyEvents = Object.values(catalogByYear).sort((a, b) => b.year - a.year);
+
+    const estimatedFloors = Math.max(1, Math.round(heightMeters / 3.2));
+    const elevationMeters = typeof elevRes?.elevationMeters === 'number' ? elevRes.elevationMeters : 0;
+
+    // 1. Building height / vertical refuge factor (0-25)
+    let heightScore = 3;
+    let verticalRefuge = 'Upper floors available above typical flood surge';
+    if (heightMeters <= 4.5) {
+      heightScore = 24;
+      verticalRefuge = 'Single-story structure — limited vertical refuge';
+    } else if (heightMeters <= 8.5) {
+      heightScore = 14;
+      verticalRefuge = 'Low-rise (2 floors) — upper floor refuge possible';
+    } else if (heightMeters <= 15) {
+      heightScore = 7;
+    }
+
+    // 2. Terrain & coastal/low-lying elevation factor (0-25)
+    const elevationScore = elevationMeters < 8 ? 24 : elevationMeters < 20 ? 15 : 8;
+
+    // 3. Waterway / storm drain proximity factor (0-22)
+    const waterwayDist = waterway?.distanceMeters ?? null;
+    let waterwayScore = 5;
+    if (waterwayDist !== null) {
+      if (waterwayDist <= 150) waterwayScore = 22;
+      else if (waterwayDist <= 350) waterwayScore = 15;
+      else if (waterwayDist <= 700) waterwayScore = 9;
+      else waterwayScore = 4;
+    }
+
+    // 4. Live weather & river discharge surge factor (0-18)
+    const precip = Number(weather?.precipitationMm || 0);
+    const wind = Number(weather?.windSpeedKmh || 0);
+    const floodRatio = Number(flood?.floodRatio || 0);
+    const liveScore = Math.min(
+      18,
+      Math.round(precip * 0.4 + (wind >= 45 ? 6 : wind >= 25 ? 3 : 0) + Math.min(8, floodRatio * 6))
+    );
+
+    // 5. 10-year historical cyclone/flood exposure (0-15)
+    const historyScore = Math.min(15, historyEvents.length * 5);
+
+    const score = Math.max(12, Math.min(96, heightScore + elevationScore + waterwayScore + liveScore + historyScore));
+    const stage = score >= 75 ? 'red' : score >= 55 ? 'orange' : score >= 35 ? 'yellow' : 'green';
+    const riskLabel =
+      stage === 'red' ? 'Critical' : stage === 'orange' ? 'High' : stage === 'yellow' ? 'Moderate' : 'Low';
+
+    // Nearest open shelter
+    let nearestShelter = null;
+    for (const s of shelters) {
+      const sLat = s.coordinates?.lat;
+      const sLng = s.coordinates?.lng;
+      if (typeof sLat !== 'number' || typeof sLng !== 'number') continue;
+      const distKm = Number(haversineDistanceKm(lat, lng, sLat, sLng).toFixed(2));
+      if (!nearestShelter || distKm < nearestShelter.distanceKm) {
+        nearestShelter = {
+          name: s.name,
+          distanceKm: distKm,
+          capacityRemaining: Math.max(0, (s.capacity || 0) - (s.currentOccupancy || 0)),
+        };
+      }
+    }
+
+    const recommendation =
+      stage === 'red' || stage === 'orange'
+        ? heightMeters <= 4.5
+          ? `Single-story exposure near drainage/cyclone corridor. Prepare early evacuation${nearestShelter ? ` toward ${nearestShelter.name} (${nearestShelter.distanceKm} km)` : ''}.`
+          : `Elevated flood/cyclone exposure. Keep ground-floor utilities isolated and shelter on upper floors (${estimatedFloors} floors available).`
+        : stage === 'yellow'
+          ? `Moderate urban drainage & monsoon exposure. Monitor local waterlogging advisories during heavy rain.`
+          : `Low structural flood risk based on current elevation, height (${estimatedFloors}F), and live telemetry.`;
+
+    const payload = {
+      coordinates: { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) },
+      score,
+      stage,
+      riskLabel,
+      factors: {
+        heightScore,
+        elevationScore,
+        waterwayScore,
+        liveScore,
+        historyScore,
+      },
+      building: {
+        heightMeters: Math.round(heightMeters),
+        estimatedFloors,
+        footprintAreaSqm: areaSqm,
+        verticalRefuge,
+      },
+      terrain: {
+        elevationMeters: Number(elevationMeters.toFixed(1)),
+        nearestWaterway: waterway?.name || 'No major channel within 900m',
+        waterwayDistanceMeters: waterwayDist,
+      },
+      live: {
+        precipitationMm: precip,
+        windSpeedKmh: Math.round(wind),
+        temperatureC: weather?.temperatureC ?? null,
+        floodRatio: Number(floodRatio.toFixed(2)),
+      },
+      history: {
+        totalDocumentedEvents: historyEvents.length,
+        events: historyEvents.slice(0, 3).map((e) => ({
+          year: e.year,
+          event: e.event,
+          type: e.type,
+          date: e.date,
+        })),
+      },
+      nearestShelter,
+      recommendation,
+    };
+
+    buildingRiskCache.set(cacheKey, { ts: Date.now(), data: payload });
+    return res.json(payload);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 module.exports = router;

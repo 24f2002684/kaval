@@ -146,62 +146,83 @@ const CAPABILITIES: CapabilityItem[] = [
   {
     id: 'ocr',
     icon: FileText,
-    title: 'Registration & OCR',
-    subtitle: 'Ration card extraction & mobility tags',
-    heading: 'Ration Card Upload & Instant Extraction',
-    description:
-      'Upload your family card for instant extraction, then verify member ages, medical needs, and assisted-evacuation requirements in seconds.',
+    title: 'Ration Card OCR & Profile',
+    subtitle: 'Auto-extract or enter DOB & mobility',
+    heading: 'Instant Family Card Extraction',
+    description: 'Scan a ration card or enter details manually to tag ages and mobility needs.',
     accentBox: 'bg-sky-500/15 border-sky-400/30 text-sky-400',
+  },
+  {
+    id: 'house',
+    icon: ShieldCheck,
+    title: 'House Structural Scoring',
+    subtitle: 'Building age, floors, plinth & shared homes',
+    heading: 'Predict Impact by Building Structure',
+    description: 'Factors building age, floor level, roof, plinth height, and shared families.',
+    accentBox: 'bg-teal-500/15 border-[#00E5D4]/30 text-[#00E5D4]',
   },
   {
     id: 'terrain',
     icon: MapPin,
-    title: 'Geographical Risk',
-    subtitle: 'Elevation, drains & 10-year history',
-    heading: 'Terrain, Drainage & 10-Year Exposure',
-    description:
-      'Scores each doorstep by ground elevation, storm-drain distance, nearby bridges, and a decade of localized flood history.',
+    title: 'Doorstep Terrain & History',
+    subtitle: 'Live elevation, drains & 10-year ERA5',
+    heading: 'Micro-Level Elevation & Flood History',
+    description: 'Maps exact GPS elevation, storm drains, and 10 years of local weather archives.',
+    accentBox: 'bg-sky-500/15 border-sky-400/30 text-sky-400',
+  },
+  {
+    id: 'radar',
+    icon: Radio,
+    title: 'Live Weather & River Radar',
+    subtitle: 'Open-Meteo & GloFAS river gauges',
+    heading: 'Real-Time Rainfall & Discharge Feed',
+    description: 'Streams live rain, wind gusts, and river discharge directly for your coordinates.',
     accentBox: 'bg-teal-500/15 border-[#00E5D4]/30 text-[#00E5D4]',
   },
   {
     id: 'alerts',
     icon: Bell,
-    title: 'Explainable Alerts',
-    subtitle: 'Plain-language reason & next steps',
-    heading: 'Personalized Warnings Families Understand',
-    description:
-      'Explains what is happening, why your home is affected, and exact preparation steps across four operational risk stages.',
+    title: 'Explainable 4-Stage Alerts',
+    subtitle: 'Clear rationale from Green to Red',
+    heading: 'Warnings Without Guesswork',
+    description: 'Explains what is happening, why your home is affected, and exact next steps.',
     accentBox: 'bg-amber-500/15 border-amber-400/30 text-amber-400',
   },
   {
     id: 'shelters',
     icon: Navigation,
-    title: 'Family Evacuation',
-    subtitle: 'Accessible shelters & landmark routes',
-    heading: 'Accessible Shelters & Landmark Directions',
-    description:
-      'Matches elderly or wheelchair users with verified ground-floor medical shelters and provides clear landmark-based walking routes.',
+    title: 'Accessible Shelters & Routes',
+    subtitle: 'Ramps, medical aid & OSRM walking paths',
+    heading: 'Matched to Mobility & Proximity',
+    description: 'Matches nearby ground-floor medical shelters with live street-level directions.',
     accentBox: 'bg-emerald-500/15 border-emerald-400/30 text-emerald-400',
   },
   {
     id: 'sms',
     icon: MessageSquare,
-    title: 'SMS Assistant',
-    subtitle: 'Basic text support without mobile data',
-    heading: 'Zero-Data Text Support Over Standard SMS',
-    description:
-      'Residents can ask for current risk, packing checklists, or nearest shelter directions over SMS whenever mobile data drops.',
+    title: 'Offline SMS Assistant',
+    subtitle: '2G text guidance without mobile data',
+    heading: 'Answers Over Standard SMS',
+    description: 'Check risk status, packing lists, or shelter routes even when data drops.',
     accentBox: 'bg-sky-500/15 border-sky-400/30 text-sky-400',
   },
   {
     id: 'sos',
     icon: Siren,
-    title: 'Emergency SOS',
-    subtitle: 'Direct occupant & disability dispatch',
-    heading: 'Priority Rescue Dispatch Coordination',
-    description:
-      'Sends GPS coordinates, occupant count, and mobility needs directly to the Authority Command Console for prioritized rescue.',
+    title: 'Emergency SOS & Contacts',
+    subtitle: 'Rescue dispatch + relative alerts',
+    heading: 'One-Tap SOS With Contact Alerts',
+    description: 'Dispatches GPS and mobility flags to rescue teams and notifies your contacts.',
     accentBox: 'bg-red-500/15 border-red-400/30 text-red-400',
+  },
+  {
+    id: 'command',
+    icon: Users,
+    title: 'Authority Command Console',
+    subtitle: 'Regional map, SOS queue & shelter beds',
+    heading: 'Live District Disaster Coordination',
+    description: 'Gives authorities ward-level heatmaps, priority SOS queues, and shelter counts.',
+    accentBox: 'bg-amber-500/15 border-amber-400/30 text-amber-400',
   },
 ];
 
@@ -340,6 +361,88 @@ const CapabilityPreview: React.FC<{ activeId: string }> = ({ activeId }) => {
               {ocrVerified ? 'Priority assisted-evacuation flag active' : 'Confidence: 98.4% • Ready for confirmation'}
             </span>
             <CheckCircle2 className="w-4 h-4 text-[#00E5D4] shrink-0" strokeWidth={1.75} />
+          </div>
+        </div>
+      );
+
+    case 'house':
+      return (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-sky-400/15 pb-3">
+            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#00E5D4]">
+              Structural Resilience Profile
+            </span>
+            <span className="text-[11px] font-mono text-emerald-300">RCC • 2 Floors</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 text-xs font-mono">
+            <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/15">
+              <div className="text-slate-400">Building Age</div>
+              <div className="text-white font-bold mt-1">5–15 Years</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/15">
+              <div className="text-slate-400">Living Floor</div>
+              <div className="text-white font-bold mt-1">Ground Floor</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/15">
+              <div className="text-slate-400">Plinth Level</div>
+              <div className="text-amber-300 font-bold mt-1">Level with street</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/15">
+              <div className="text-slate-400">Shared Building</div>
+              <div className="text-[#38BDF8] font-bold mt-1">1 Other Family</div>
+            </div>
+          </div>
+        </div>
+      );
+
+    case 'radar':
+      return (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-sky-400/15 pb-3">
+            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#38BDF8]">
+              Live Weather &amp; GloFAS Feed
+            </span>
+            <span className="text-[11px] font-mono text-[#00E5D4]">Synced Live</span>
+          </div>
+          <div className="grid grid-cols-3 gap-3 text-xs font-mono">
+            <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/15">
+              <div className="text-slate-400">Rainfall</div>
+              <div className="text-white font-bold text-sm mt-1">18.4 mm/hr</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/15">
+              <div className="text-slate-400">Wind</div>
+              <div className="text-amber-300 font-bold text-sm mt-1">34 km/h</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/15">
+              <div className="text-slate-400">River Gauge</div>
+              <div className="text-[#00E5D4] font-bold text-sm mt-1">3.6 m</div>
+            </div>
+          </div>
+        </div>
+      );
+
+    case 'command':
+      return (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-sky-400/15 pb-3">
+            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-amber-300">
+              District Command Overview
+            </span>
+            <span className="text-[11px] font-mono text-emerald-300">EOC Online</span>
+          </div>
+          <div className="grid grid-cols-3 gap-3 text-xs font-mono">
+            <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/15">
+              <div className="text-slate-400">Households</div>
+              <div className="text-white font-bold text-sm mt-1">1,240</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/15">
+              <div className="text-slate-400">Active SOS</div>
+              <div className="text-red-300 font-bold text-sm mt-1">3 Pending</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/15">
+              <div className="text-slate-400">Shelter Beds</div>
+              <div className="text-[#00E5D4] font-bold text-sm mt-1">840 Open</div>
+            </div>
           </div>
         </div>
       );
@@ -621,9 +724,9 @@ export const LandingPage: React.FC = () => {
   const currentCapability = CAPABILITIES[activeCapability];
 
   return (
-    <div className="min-h-screen bg-[#040914] bg-telemetry-grid bg-radial-telemetry text-slate-100 flex flex-col overflow-x-hidden selection:bg-[#0070FF] selection:text-white">
-      {/* Uniform CarbonIQ Glass Navbar with Text-Anchored Active Underline & Scroll Progress */}
-      <header className="glass-nav sticky top-0 z-50">
+    <div className="min-h-screen bg-[#040914] text-slate-100 bg-telemetry-grid bg-radial-telemetry flex flex-col overflow-x-clip selection:bg-[#0070FF] selection:text-white">
+      {/* Fixed CarbonIQ Glass Navbar (always pinned on scroll) */}
+      <header className="glass-nav fixed top-0 inset-x-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
           <Link to="/" className="transition-transform hover:scale-[1.02] duration-200 shrink-0">
             <BrandLogo subtitle="Disaster Intelligence" size="md" />
@@ -721,7 +824,7 @@ export const LandingPage: React.FC = () => {
         )}
       </header>
 
-      <main className="flex-1">
+      <main className="flex-1 pt-20">
         {/* Section 1: Atmospheric Telemetry Hero + Interactive Rainfall & Risk Simulator */}
         <section
           id="overview"
@@ -762,7 +865,7 @@ export const LandingPage: React.FC = () => {
               </h1>
 
               <p className="text-base sm:text-lg text-slate-300 max-w-xl leading-relaxed">
-                OCTUS evaluates your home&apos;s elevation, nearby storm drains, and family mobility needs—delivering clear alerts and accessible shelter routes before roads flood.
+                Doorstep flood alerts, house risk scoring, accessible shelters, and offline SMS—tailored to your exact home.
               </p>
 
               <div className="flex flex-wrap gap-3.5 pt-1">
@@ -965,7 +1068,7 @@ export const LandingPage: React.FC = () => {
               <div key={currentCapability.id} className="space-y-5 animate-fade-slide">
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#0070FF]/15 border border-sky-400/30 text-xs font-mono font-bold text-[#00E5D4]">
-                    Stage 0{activeCapability + 1} of 06
+                    Feature 0{activeCapability + 1} of 0{CAPABILITIES.length}
                   </div>
                   <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
                     {currentCapability.heading}

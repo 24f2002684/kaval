@@ -96,7 +96,16 @@ export const SosDetailPage: React.FC = () => {
               center={[sos.location.lat, sos.location.lng]}
               zoom={15}
               heightClass="h-60"
-              markers={[{ id: 'sos', lat: sos.location.lat, lng: sos.location.lng, title: sos.ticketId, color: 'red' }]}
+              markers={[
+                {
+                  id: 'sos',
+                  lat: sos.location.lat,
+                  lng: sos.location.lng,
+                  title: `${sos.ticketId} • ${sos.headName}`,
+                  subtitle: `${sos.emergencyType.replace('_', ' ')} (${sos.peopleCount} occupants)`,
+                  color: 'red',
+                },
+              ]}
             />
           </div>
         </div>

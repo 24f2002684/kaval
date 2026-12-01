@@ -1,4 +1,5 @@
 const axios = require('axios');
+const { INDIA_DISASTER_CATALOG } = require('../data/indiaDisasterCatalog');
 
 function haversineDistanceKm(lat1, lon1, lat2, lon2) {
   const R = 6371;
@@ -93,6 +94,50 @@ function computeStructuralRiskScore(household, geo) {
   return { score, stage };
 }
 
+function findCatalogDisastersByYear(lat, lng) {
+  const byYear = {};
+  const severityRank = { Severe: 3, High: 2, Moderate: 1, None: 0 };
+
+  for (const item of INDIA_DISASTER_CATALOG) {
+    let bestZone = null;
+    let bestDist = Infinity;
+
+    for (const z of item.zones) {
+      const dist = haversineDistanceKm(lat, lng, z.lat, z.lng);
+      if (dist <= z.radiusKm && dist < bestDist) {
+        bestDist = dist;
+        bestZone = z;
+      }
+    }
+
+    if (!bestZone) continue;
+
+    const candidate = {
+      year: item.year,
+      date: item.date,
+      event: item.event,
+      type: item.type,
+      severity: item.severity,
+      sourceRef: item.sourceRef,
+      regionScope: bestZone.regionScope,
+      documentedNote: bestZone.documentedNote,
+      distanceKm: Math.round(bestDist),
+    };
+
+    const existing = byYear[item.year];
+    if (
+      !existing ||
+      severityRank[candidate.severity] > severityRank[existing.severity] ||
+      (severityRank[candidate.severity] === severityRank[existing.severity] &&
+        candidate.distanceKm < existing.distanceKm)
+    ) {
+      byYear[item.year] = candidate;
+    }
+  }
+
+  return byYear;
+}
+
 async function getHistoricalDisasters(household) {
   const lat = household?.coordinates?.lat || 17.4447;
   const lng = household?.coordinates?.lng || 78.4664;
@@ -100,9 +145,13 @@ async function getHistoricalDisasters(household) {
   const city = household?.address?.city || 'Hyderabad';
   const isLowLying = household?.geographicalAssessment?.isLowLying ?? true;
 
-  const endDate = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  const startYear = new Date().getFullYear() - 10;
+  // 10 complete calendar years (e.g., 2016–2025 when current year is 2026)
+  const endYear = new Date().getFullYear() - 1;
+  const startYear = endYear - 9;
   const startDate = `${startYear}-01-01`;
+  const endDate = `${endYear}-12-31`;
+
+  const catalogByYear = findCatalogDisastersByYear(lat, lng);
 
   try {
     const res = await axios.get('https://archive-api.open-meteo.com/v1/archive', {
@@ -111,29 +160,38 @@ async function getHistoricalDisasters(household) {
         longitude: lng,
         start_date: startDate,
         end_date: endDate,
-        daily: 'precipitation_sum,wind_speed_10m_max',
+        daily: 'precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max',
         timezone: 'auto',
       },
-      timeout: 8000,
+      timeout: 12000,
     });
+
+    const gridLat = typeof res.data?.latitude === 'number' ? res.data.latitude : lat;
+    const gridLng = typeof res.data?.longitude === 'number' ? res.data.longitude : lng;
 
     const times = res.data?.daily?.time || [];
     const precip = res.data?.daily?.precipitation_sum || [];
     const wind = res.data?.daily?.wind_speed_10m_max || [];
+    const gusts = res.data?.daily?.wind_gusts_10m_max || [];
 
     const byYear = {};
     for (let i = 0; i < times.length; i += 1) {
       const dateStr = times[i];
       const year = Number(dateStr.slice(0, 4));
       const p = Number(precip[i] || 0);
+      const prevP = i > 0 && Number(times[i - 1].slice(0, 4)) === year ? Number(precip[i - 1] || 0) : 0;
+      const twoDayP = p + prevP;
       const w = Number(wind[i] || 0);
+      const g = Number(gusts[i] || w);
 
       if (!byYear[year]) {
         byYear[year] = {
           year,
           peakRainfallMm: p,
+          twoDayPeakMm: twoDayP,
           peakDate: dateStr,
           maxWindKmh: w,
+          maxGustKmh: g,
           heavyRainDays: p >= 35 ? 1 : 0,
         };
       } else {
@@ -142,8 +200,14 @@ async function getHistoricalDisasters(household) {
           byYear[year].peakRainfallMm = p;
           byYear[year].peakDate = dateStr;
         }
+        if (twoDayP > byYear[year].twoDayPeakMm) {
+          byYear[year].twoDayPeakMm = twoDayP;
+        }
         if (w > byYear[year].maxWindKmh) {
           byYear[year].maxWindKmh = w;
+        }
+        if (g > byYear[year].maxGustKmh) {
+          byYear[year].maxGustKmh = g;
         }
       }
     }
@@ -151,78 +215,151 @@ async function getHistoricalDisasters(household) {
     const events = Object.values(byYear)
       .sort((a, b) => a.year - b.year)
       .map((y) => {
-        const peakRain = Math.round(y.peakRainfallMm);
-        const maxWind = Math.round(y.maxWindKmh);
+        const catalogEvent = catalogByYear[y.year] || null;
+        const eraPeakRain = Math.round(y.peakRainfallMm);
+        const eraTwoDayRain = Math.round(y.twoDayPeakMm);
+        const eraWind = Math.round(y.maxWindKmh);
+        const eraGust = Math.round(y.maxGustKmh);
 
-        // IMD-aligned thresholds: normal seasonal rain (< 64.5 mm/day) is NOT a flood or cyclone
-        const isCyclone = maxWind >= 62;
-        const isFlood = peakRain >= 115.6 || (isLowLying && peakRain >= 85);
-        const isHeavyRainWatch = !isFlood && peakRain >= 64.5;
+        // IMD-aligned thresholds for ERA5 model grid observations
+        const eraCyclone = eraWind >= 62 || eraGust >= 88;
+        const eraFlood =
+          eraPeakRain >= 115.6 ||
+          eraTwoDayRain >= 145 ||
+          (isLowLying && (eraPeakRain >= 85 || eraTwoDayRain >= 115));
+        const isHeavyRainWatch = !eraFlood && eraPeakRain >= 64.5;
 
-        const type = isCyclone ? 'cyclone' : isFlood ? 'flood' : 'normal';
+        const type = catalogEvent
+          ? catalogEvent.type
+          : eraCyclone
+            ? 'cyclone'
+            : eraFlood
+              ? 'flood'
+              : 'normal';
 
         let severity = 'None';
-        if (peakRain >= 150 || maxWind >= 88) severity = 'Severe';
-        else if (isFlood || isCyclone) severity = 'High';
-        else if (isHeavyRainWatch || maxWind >= 48) severity = 'Moderate';
+        if (catalogEvent) {
+          severity = catalogEvent.severity;
+        } else if (eraPeakRain >= 150 || eraWind >= 88 || eraGust >= 110) {
+          severity = 'Severe';
+        } else if (eraFlood || eraCyclone) {
+          severity = 'High';
+        } else if (isHeavyRainWatch || eraGust >= 62) {
+          severity = 'Moderate';
+        }
 
         const monthName = new Date(y.peakDate).toLocaleString('en-US', { month: 'long' });
-        const eventName =
-          type === 'cyclone'
-            ? `${monthName} Cyclonic Wind Event`
-            : type === 'flood'
-              ? `${monthName} Heavy Flood Event`
+        const eventName = catalogEvent
+          ? catalogEvent.event
+          : eraCyclone
+            ? `${monthName} Cyclonic Wind / Squall Observation`
+            : eraFlood
+              ? `${monthName} Heavy Rainfall Model Observation`
               : isHeavyRainWatch
-                ? `${monthName} Heavy Rain Day (No Flood)`
-                : `Normal Monsoon Season — No Disaster`;
+                ? `${monthName} Heavy Rain Observation (ERA5 Grid)`
+                : `Within Model Baseline (ERA5 Grid)`;
 
-        const localImpact =
-          type === 'cyclone'
-            ? `Peak winds reached ${maxWind} km/h with ${peakRain} mm/day rain on ${y.peakDate} in ${locality}, ${city}.`
-            : type === 'flood'
-              ? `Peak ${peakRain} mm/day rainfall recorded on ${y.peakDate} (${y.heavyRainDays} heavy rain days) near ${locality}, ${city}; localized flooding risk.`
-              : isHeavyRainWatch
-                ? `Peak ${peakRain} mm/day rainfall on ${y.peakDate} in ${locality}, ${city}; heavy rain but no flood disaster recorded.`
-                : `No flood or cyclone disaster recorded. Highest single-day rain was ${peakRain} mm on ${y.peakDate} (${maxWind} km/h wind), well within normal capacity.`;
+        const weatherObservation = `ERA5 (~25 km grid) peak daily rain: ${eraPeakRain} mm on ${y.peakDate} (48h max: ${eraTwoDayRain} mm); max sustained wind: ${eraWind} km/h; max gusts: ${eraGust} km/h.`;
+
+        const localImpact = catalogEvent
+          ? `${catalogEvent.documentedNote} [Source: ${catalogEvent.sourceRef}] — ${weatherObservation}`
+          : `${weatherObservation} No regional disaster matched in the IMD/NDMA reference catalogue for ${locality}, ${city} (absence in gridded data does not guarantee zero localized waterlogging).`;
 
         return {
           year: y.year,
           event: eventName,
           type,
           severity,
-          peakRainfallMm: peakRain,
-          maxWindKmh: maxWind,
+          peakRainfallMm: eraPeakRain,
+          maxWindKmh: eraWind,
+          maxWindGustKmh: eraGust,
+          peakDate: y.peakDate,
           localImpact,
-          householdExposed: isFlood || isCyclone,
+          householdExposed: Boolean(catalogEvent) || eraFlood || eraCyclone,
+          documentedDisaster: catalogEvent
+            ? {
+                event: catalogEvent.event,
+                type: catalogEvent.type,
+                severity: catalogEvent.severity,
+                date: catalogEvent.date,
+                regionScope: catalogEvent.regionScope,
+                documentedNote: catalogEvent.documentedNote,
+                sourceRef: catalogEvent.sourceRef,
+              }
+            : null,
         };
       });
 
     const householdExposedYears = events
-      .filter((e) => e.householdExposed && (e.severity === 'Severe' || (isLowLying && e.severity === 'High')))
+      .filter((e) => e.householdExposed && (e.severity === 'Severe' || e.severity === 'High'))
       .map((e) => e.year);
 
-    const disasterCount = events.filter((e) => e.type === 'flood' || e.type === 'cyclone').length;
-    const note =
-      disasterCount === 0
-        ? `No flood or cyclone disasters recorded for ${locality}, ${city} (${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E) across the 10-year Open-Meteo ERA5 archive.`
-        : `Live 10-year historical weather archive (Open-Meteo ERA5) for ${locality}, ${city} (${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E): ${disasterCount} significant event(s) detected.`;
+    const documentedDisasters = events
+      .filter((e) => Boolean(e.documentedDisaster))
+      .map((e) => ({ year: e.year, ...e.documentedDisaster }));
+
+    const note = `Historical weather analysis based on Open-Meteo ERA5 reanalysis data (~25 km nearest model grid at ${gridLat.toFixed(2)}°N, ${gridLng.toFixed(2)}°E) for ${locality}, ${city} (${startYear}–${endYear}). Documented regional disaster incidents are cross-referenced separately with official IMD, NDMA, and State Disaster Management records.`;
 
     return {
-      source: 'open-meteo-historical-archive',
+      source: 'open-meteo-era5+imd-ndma-catalog',
       note,
+      metadata: {
+        period: `${startYear}–${endYear} (10 complete calendar years)`,
+        dataset: 'Open-Meteo ERA5 Reanalysis',
+        spatialResolution: '~25 km nearest model grid cell (not a household rain gauge)',
+        nearestGridLocation: `${gridLat.toFixed(4)}°N, ${gridLng.toFixed(4)}°E`,
+        disasterReference: 'IMD / NDMA / State Disaster Management (e.g., GHMC EVDM)',
+        lastUpdated: new Date().toISOString(),
+      },
       householdExposedYears,
+      documentedDisasters,
       events,
     };
   } catch {
+    const fallbackEvents = [];
+    for (let yr = startYear; yr <= endYear; yr += 1) {
+      const cat = catalogByYear[yr] || null;
+      fallbackEvents.push({
+        year: yr,
+        event: cat ? cat.event : 'ERA5 Archive Unavailable',
+        type: cat ? cat.type : 'normal',
+        severity: cat ? cat.severity : 'None',
+        peakRainfallMm: 0,
+        maxWindKmh: 0,
+        maxWindGustKmh: 0,
+        peakDate: `${yr}-01-01`,
+        localImpact: cat
+          ? `${cat.documentedNote} [Source: ${cat.sourceRef}] (Open-Meteo ERA5 weather values temporarily unreachable.)`
+          : `Open-Meteo ERA5 weather archive temporarily unreachable; no documented regional disaster in IMD/NDMA catalogue for ${locality}, ${city}.`,
+        householdExposed: Boolean(cat),
+        documentedDisaster: cat
+          ? {
+              event: cat.event,
+              type: cat.type,
+              severity: cat.severity,
+              date: cat.date,
+              regionScope: cat.regionScope,
+              documentedNote: cat.documentedNote,
+              sourceRef: cat.sourceRef,
+            }
+          : null,
+      });
+    }
+
     return {
-      source: 'historical-baseline-fallback',
-      note: `Historical archive temporarily unreachable; showing baseline monsoon profile for ${locality}, ${city}.`,
-      householdExposedYears: [2020, 2023],
-      events: [
-        { year: 2020, event: 'October Deep Depression Floods', type: 'flood', severity: 'Severe', peakRainfallMm: 192, maxWindKmh: 48, localImpact: `Severe urban flooding recorded across low-lying pockets of ${locality}, ${city}.` },
-        { year: 2022, event: 'September Cloudburst Event', type: 'flood', severity: 'High', peakRainfallMm: 118, maxWindKmh: 42, localImpact: `Stormwater drainage overflow along main junctions in ${locality}.` },
-        { year: 2023, event: 'July Monsoon Surge', type: 'flood', severity: 'High', peakRainfallMm: 134, maxWindKmh: 50, localImpact: `Localized inundation and traffic disruption in ${locality}.` },
-      ],
+      source: 'imd-ndma-catalog-fallback',
+      note: `Open-Meteo ERA5 archive temporarily unreachable; displaying documented regional disaster incidents (${startYear}–${endYear}) from IMD/NDMA records for ${locality}, ${city}.`,
+      metadata: {
+        period: `${startYear}–${endYear} (10 complete calendar years)`,
+        dataset: 'IMD / NDMA Reference Catalogue (ERA5 Offline)',
+        spatialResolution: 'Regional / District Basin Scope',
+        nearestGridLocation: `${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E`,
+        disasterReference: 'IMD / NDMA / State Disaster Management',
+        lastUpdated: new Date().toISOString(),
+      },
+      householdExposedYears: fallbackEvents.filter((e) => e.householdExposed).map((e) => e.year),
+      documentedDisasters: fallbackEvents.filter((e) => e.documentedDisaster).map((e) => ({ year: e.year, ...e.documentedDisaster })),
+      events: fallbackEvents,
     };
   }
 }
@@ -358,6 +495,8 @@ module.exports = {
   buildGeographicalAssessment,
   computeStructuralRiskScore,
   getHistoricalDisasters,
+  findCatalogDisastersByYear,
+  haversineDistanceKm,
   rankSheltersForHousehold,
   buildEvacuationDirections,
 };

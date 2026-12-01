@@ -199,12 +199,10 @@ export const HouseholdOverviewPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Dynamic Evacuation & Emergency Kit — only shown when risk stage warrants preparation or evacuation */}
-      {(household.currentRiskStage !== 'green' || household.evacuationStatus !== 'not_needed') && (
+      {/* Dynamic Evacuation & Emergency Kit — strictly hidden when conditions are Green (Normal) */}
+      {household.currentRiskStage !== 'green' && (
         <div className="grid lg:grid-cols-2 gap-6">
-          {(household.currentRiskStage === 'orange' ||
-            household.currentRiskStage === 'red' ||
-            household.evacuationStatus !== 'not_needed') && (
+          {(household.currentRiskStage === 'orange' || household.currentRiskStage === 'red') && (
             <div className="telemetry-card rounded-2xl p-6 shadow-glass-sm space-y-4">
               <div className="flex items-center justify-between border-b border-sky-400/15 pb-2.5">
                 <h3 className="font-bold text-white text-sm flex items-center gap-2">
@@ -306,13 +304,13 @@ export const HouseholdOverviewPage: React.FC = () => {
             ) : latestAlert ? (
               <div className="mt-3.5 space-y-2.5 animate-fade-slide">
                 <div className="font-bold text-sm text-white">{latestAlert.title}</div>
-                <p className="text-xs text-slate-300 leading-relaxed font-mono">{latestAlert.whyReceiving}</p>
-                <div className="p-3.5 rounded-xl bg-[#060E1C] border border-sky-400/20 text-xs text-slate-200">
-                  <strong className="text-sky-300">Action:</strong> {latestAlert.recommendedAction}
+                <p className="text-xs text-slate-300 leading-relaxed font-mono line-clamp-2">{latestAlert.whyReceiving}</p>
+                <div className="p-3 rounded-xl bg-[#060E1C] border border-sky-400/20 text-xs text-slate-200 line-clamp-2">
+                  <strong className="text-sky-300">Next:</strong> {latestAlert.recommendedAction}
                 </div>
               </div>
             ) : (
-              <p className="text-xs font-mono text-slate-400 mt-3">No active high-risk alerts at this time.</p>
+              <p className="text-xs font-mono text-slate-400 mt-3">Conditions normal. No active warnings.</p>
             )}
           </div>
           <Link
@@ -349,8 +347,10 @@ export const HouseholdOverviewPage: React.FC = () => {
                 <span className="text-sky-300 font-bold">{household.geographicalAssessment.riverDistanceMeters}m</span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-slate-400">Historical Flood Exposure:</span>
-                <span className="text-amber-400 font-bold capitalize">{household.geographicalAssessment.historicalFloodExposure}</span>
+                <span className="text-slate-400">Building:</span>
+                <span className="text-amber-300 font-bold truncate max-w-[190px]">
+                  {household.houseDetails?.structureType || household.geographicalAssessment.buildingType}
+                </span>
               </div>
             </div>
           </div>

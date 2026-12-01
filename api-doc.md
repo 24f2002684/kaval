@@ -1,7 +1,7 @@
 
 # OCTUS – External APIs & Their Contributions
 
-OCTUS integrates 10 external APIs and services to collect real-time environmental data, geographical intelligence, historical weather information, disaster-response resources, navigation data, and AI-powered insights.
+OCTUS integrates 11 external APIs and open geospatial data services to collect real-time environmental data, geographical intelligence, 3D terrain and building geometry, historical weather & disaster records, disaster-response resources, navigation data, and AI-powered insights.
 
 ## 1. Open-Meteo Forecast API – Live Weather Monitoring
 
@@ -54,19 +54,17 @@ Identifies low-lying households using elevation thresholds (`< 6.0 m` and `< 3.5
 ## 4. Open-Meteo Historical Weather Archive API – 10-Year Historical Assessment
 
 - **Endpoint:** https://archive-api.open-meteo.com/v1/archive
-- **Implementation:** `assessmentService.js`
-- **Authentication:** Free, no API key required (ERA5 historical reanalysis).
+- **Implementation:** `assessmentService.js`, `indiaDisasterCatalog.js`
+- **Authentication:** Free, no API key required (ERA5 historical reanalysis, ~25 km model grid).
 
 **Data Retrieved:**
-- Ten years of daily precipitation data.
-- Maximum daily wind speed.
-- Peak rainfall and corresponding dates.
-- Heavy-rain day counts.
-- Year-wise severity classification (Low / Moderate / High / Severe).
+- Ten complete calendar years (`2016–2025`) of daily precipitation (`precipitation_sum`), maximum sustained 10 m wind speed (`wind_speed_10m_max`), and maximum 10 m wind gusts (`wind_gusts_10m_max`).
+- Peak daily rainfall, rolling 48-hour rainfall totals, corresponding dates, and heavy-rain day counts for the nearest ERA5 model grid cell.
+- Cross-referenced separately against documented regional disaster incidents (IMD, NDMA, NDRF, and State Disaster Management records across India, including cyclones such as Cyclone Gulab, Vardah, Nivar, Michaung, Tauktae, and major floods).
 
 **Contribution to OCTUS:**
 
-Creates coordinate-specific historical storm exposure profiles for individual households instead of depending entirely on static regional disaster records.
+Separates model-derived weather observations (with explicit ~25 km grid resolution and wind speed vs. gust distinction) from officially documented regional disaster incidents, providing technically defensible 10-year historical exposure profiles for any location in India.
 
 ## 5. OpenStreetMap Nominatim API – Address Geocoding
 
@@ -85,11 +83,11 @@ Automatically converts a resident's address into geographical coordinates and up
 ## 6. OpenStreetMap Overpass API – Geographical Surroundings & Shelter Discovery
 
 - **Endpoint:** https://overpass-api.de/api/interpreter
-- **Implementation:** `idrnService.js`, `shelterAutomationService.js`
+- **Implementation:** `idrnService.js`, `shelterAutomationService.js`, `monitoring.js`
 - **Authentication:** Free, no API key required.
 
 **Data Retrieved:**
-- Nearby rivers, canals, stormwater drains, and water bodies within 1.5 km.
+- Nearby rivers, canals, stormwater drains, and water bodies within 1.5 km (and within 900 m for per-building 3D risk inspection).
 - Primary and secondary roads.
 - Potential public relief shelters within 4 km, including schools, community halls, hospitals, and town halls.
 
@@ -163,20 +161,47 @@ When live IDRN credentials are unavailable, OCTUS uses structured IDRN-aligned d
 
 Transforms complex environmental and household information into understandable, context-aware emergency recommendations for citizens and disaster-management authorities.
 
-## 10. OpenStreetMap Raster Tile Server – Interactive Map Rendering
+## 10. OpenFreeMap Vector Style & 3D Buildings – Interactive 3D Map Rendering
 
-- **Endpoint:** https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png
-- **Implementation:** `LeafletMap.tsx`
-- **Authentication:** Free, no API key required.
+- **Endpoint:** https://tiles.openfreemap.org/styles/dark
+- **Implementation:** `LeafletMap.tsx` (using MapLibre GL JS with bundled `maplibre-gl-worker.mjs`)
+- **Authentication:** Free, open-source, no API key required.
 
 **Data Retrieved:**
-- Map tiles for geographical visualization.
-- Street and location information for interactive maps.
+- Dark-themed OpenStreetMap vector tiles for crisp road, waterway, and boundary rendering.
+- 3D building extrusion heights (`render_height`, `render_min_height`) from the `openmaptiles` `building` layer.
 
 **Contribution to OCTUS:**
 
-Powers interactive, dark-themed maps across household, onboarding, and authority dashboards without requiring a paid map API.
+Powers interactive 2D/3D maps across household, onboarding, and authority dashboards, and enables clicking any 3D extruded building to inspect its real-time flood/cyclone risk profile via `/api/monitoring/building-risk`.
+
+## 11. AWS Open Data Terrarium Elevation Tiles – 3D Terrain Mesh
+
+- **Endpoint:** https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png
+- **Implementation:** `LeafletMap.tsx` (MapLibre `raster-dem` source with `encoding: 'terrarium'`, `maxzoom: 15`)
+- **Authentication:** Free, public S3 open dataset, no API key required.
+
+**Data Retrieved:**
+- Global Terrarium-encoded RGB elevation tiles for 3D terrain mesh rendering.
+
+**Contribution to OCTUS:**
+
+Renders hills, valleys, and low-lying drainage basins in 3D relief alongside 3D buildings, with an interactive **3D VIEW / 2D VIEW** toggle on every map.
 
 ---
 
 **End of Section 1 – External APIs & Their Purpose**
+
+---
+
+# Section 2 – Key OCTUS Backend Endpoints (Recent Additions & Updates)
+
+## 1. Per-Building 3D Risk Inspection
+- **Endpoint:** `GET /api/monitoring/building-risk?lat=<lat>&lng=<lng>&height=<meters>&areaSqm=<sqm>`
+- **Implementation:** `backend/src/routes/monitoring.js`
+- **Purpose:** Triggered when a user clicks any 3D building on the MapLibre 3D map (disabled on the registration pin-dropper). Combines building height/estimated floors, Copernicus DEM elevation, nearest Overpass waterway/drain distance, live weather & GloFAS river discharge ratio, 10-year IMD/NDMA historical exposure, and nearest open shelter into a `0–100` risk score, stage (`green` | `yellow` | `orange` | `red`), and actionable recommendation (cached for 5 minutes per grid cell).
+
+## 2. 10-Year Historical Weather & Disaster Assessment
+- **Endpoint:** `GET /api/households/:id/historical-disasters`
+- **Implementation:** `backend/src/routes/households.js`, `backend/src/services/assessmentService.js`, `backend/src/data/indiaDisasterCatalog.js`
+- **Purpose:** Returns 10 complete calendar years (`2016–2025`) of Open-Meteo ERA5 ~25 km model-derived daily max rainfall, max sustained wind speed, and max wind gusts separately from cross-referenced IMD/NDMA/State documented regional disasters (`documentedDisasters`), along with full dataset `metadata` (`period`, `spatialResolution`, `nearestGridLocation`, `lastUpdated`).

@@ -64,8 +64,21 @@ export const GeographicalAssessmentPage: React.FC = () => {
   ];
 
   const polylines: MapPolyline[] = [
-    ...surroundings.rivers.map((r, i) => ({ id: `river-${i}`, coords: r.coords, color: '#38BDF8', label: r.name })),
-    ...surroundings.canalsAndDrains.map((d, i) => ({ id: `drain-${i}`, coords: d.coords, color: '#F97316', dashArray: '6,6', label: d.name })),
+    ...surroundings.rivers.map((r, i) => ({
+      id: `river-${i}`,
+      coords: r.coords,
+      color: '#38BDF8',
+      label: r.name,
+      description: 'Nearest waterway / river basin monitored for overflow',
+    })),
+    ...surroundings.canalsAndDrains.map((d, i) => ({
+      id: `drain-${i}`,
+      coords: d.coords,
+      color: '#F97316',
+      dashArray: '6,6',
+      label: d.name,
+      description: 'Neighborhood storm drain & surface runoff channel',
+    })),
   ];
 
   const circles: MapCircle[] = surroundings.waterBodies.map((w, i) => ({
@@ -75,6 +88,7 @@ export const GeographicalAssessmentPage: React.FC = () => {
     radiusMeters: w.radiusMeters,
     color: '#00E5D4',
     label: w.name,
+    description: `Highlighted water retention & low-lying buffer zone (${w.radiusMeters}m radius)`,
   }));
 
   return (

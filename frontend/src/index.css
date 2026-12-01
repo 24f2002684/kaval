@@ -1,4 +1,4 @@
-@import 'leaflet/dist/leaflet.css';
+@import 'maplibre-gl/dist/maplibre-gl.css';
 
 @tailwind base;
 @tailwind components;
@@ -178,15 +178,78 @@
   transform: translateY(1px) scale(0.975);
 }
 
-/* Leaflet Container & Dark Tiles Styling */
-.leaflet-container {
+/* MapLibre GL Container & Dark Telemetry Styling */
+.maplibregl-map {
   font-family: 'Inter', system-ui, sans-serif;
   z-index: 1;
   background-color: #060E1C;
 }
 
-.leaflet-tile-pane {
-  filter: brightness(0.72) invert(1) contrast(3.2) hue-rotate(200deg) saturate(0.35);
+.maplibregl-popup-content {
+  background: rgba(6, 14, 28, 0.96) !important;
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.4) !important;
+  border-radius: 12px !important;
+  color: #f1f5f9 !important;
+  padding: 8px 11px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75) !important;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: rgba(56, 189, 248, 0.4) !important;
+  border-bottom-color: rgba(56, 189, 248, 0.4) !important;
+}
+
+.maplibregl-popup-close-button {
+  color: #94a3b8 !important;
+  font-size: 16px;
+  padding: 2px 6px;
+}
+
+.maplibregl-popup-close-button:hover {
+  color: #ffffff !important;
+  background: transparent !important;
+}
+
+.maplibregl-ctrl-group {
+  background: rgba(6, 14, 28, 0.88) !important;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(56, 189, 248, 0.3) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+
+.maplibregl-ctrl-group button {
+  background-color: transparent !important;
+  border-color: rgba(56, 189, 248, 0.18) !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid rgba(56, 189, 248, 0.18) !important;
+}
+
+.maplibregl-ctrl-group button span {
+  filter: invert(0.9) hue-rotate(180deg);
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(6, 14, 28, 0.72) !important;
+  color: #94a3b8 !important;
+  font-size: 10px !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: #38bdf8 !important;
+}
+
+.octus-map-tooltip {
+  background: rgba(6, 14, 28, 0.96) !important;
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.4) !important;
+  border-radius: 12px !important;
+  color: #f1f5f9 !important;
+  padding: 8px 11px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75) !important;
 }
 
 /* Dark-themed scrollbar */
